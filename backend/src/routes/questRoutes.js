@@ -1,0 +1,44 @@
+﻿import { Router } from 'express';
+import { questService } from '../services/questService.js';
+import { questRepository } from '../repositories/questRepository.js';
+import { authenticateToken } from '../middleware/authMiddleware.js';
+
+const router = Router();
+
+router.get('/', (req, res) => {
+  const lang = (req.query.lang || 'en').toString().toLowerCase();
+  res.json(questService.getAllQuests(lang));
+});
+
+router.get('/progress', authenticateToken, (req, res) => {
+  res.json(questRepository.getUserProgress(req.user.id));
+});
+
+router.post('/:id/start', authenticateToken, (req, res, next) => {
+  try {
+    const progress = questService.startQuest({
+      userId: req.user.id,
+      questId: Number(req.params.id)
+    });
+    res.json({ started: true, progress });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/complete', authenticateToken, (req, res, next) => {
+  try {
+    const lang = (req.query.lang || req.body.lang || 'en').toString().toLowerCase();
+    const result = questService.completeQuest({
+      userId: req.user.id,
+      questId: Number(req.params.id),
+      selectedOptionIndex: req.body.selectedOptionIndex,
+      lang
+    });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+export default router;
