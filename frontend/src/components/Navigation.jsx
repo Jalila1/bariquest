@@ -10,22 +10,24 @@ export default function Navigation({ activeTab, setActiveTab }) {
   ];
 
   return (
-    <nav style={styles.nav}>
+    <nav style={styles.nav} aria-label="Primary sections">
       {tabs.map(({ id, label, icon: Icon }) => {
         const active = activeTab === id;
         return (
           <button
             key={id}
+            type="button"
             onClick={() => setActiveTab(id)}
             style={{
               ...styles.btn,
               background: active ? '#ea580c' : '#ffffff',
               color: active ? '#ffffff' : '#334155',
-              borderColor: active ? '#ea580c' : '#fed7aa'
+              borderColor: active ? '#ea580c' : '#fed7aa',
+              boxShadow: active ? '0 6px 14px rgba(234, 88, 12, 0.22)' : 'none'
             }}
           >
             <Icon size={16} />
-            {label}
+            <bdi>{label}</bdi>
           </button>
         );
       })}
@@ -50,6 +52,7 @@ const styles = {
     border: '1px solid #fed7aa',
     borderRadius: '14px',
     fontWeight: 700,
-    cursor: 'pointer'
+    cursor: 'pointer',
+    transition: 'all 0.2s ease'
   }
 };

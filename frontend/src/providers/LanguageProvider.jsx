@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useState } from 'react';
+﻿import { createContext, useContext, useEffect, useState } from 'react';
 
 export const TOURIST_LANGUAGES = [
   { code: 'en', label: 'English', speechLocale: 'en-US', optionWord: 'Option', spokenPrefix: 'Option' },
@@ -20,6 +20,14 @@ const UI_STRINGS = {
       'Every landmark holds a tale. Arrive near a place to hear its story, listen with audio narration, answer quizzes by voice, and collect badges.',
     startExploring: 'Start Exploring Bari',
     signInOrProfile: 'Sign In / Explorer Profile',
+    login: 'Sign In',
+    register: 'Create Account',
+    logout: 'Sign Out',
+    guestPlay: 'Continue Offline / Guest',
+    onlineStatus: 'Online',
+    offlineStatus: 'Offline',
+    arrivalBariVecchia: 'Arrival in Bari Vecchia',
+    bariVecchiaLabel: 'Bari Vecchia',
     mapTab: 'Quest Map',
     questsTab: 'Missions',
     profileTab: 'Profile',
@@ -36,9 +44,13 @@ const UI_STRINGS = {
     completedOpenTag: 'Completed • Open',
     questPlaceTag: 'Quest Spot',
     submitAnswer: 'Submit Answer',
+    prevQuestion: 'Previous',
+    nextQuestion: 'Next Question',
+    finishQuiz: 'Finish Quest',
     points: 'Points',
     badges: 'Earned Badges',
-    offlineBanner: 'Offline mode: progress is saved locally and syncs automatically when back online.'
+    offlineBanner: 'Offline mode: progress is saved locally and syncs automatically when back online.',
+    loginRequiredForSync: 'Sign in when online to permanently sync your cloud profile and badges.'
   },
   fr: {
     welcomeBadge: 'Bienvenue à Bari',
@@ -47,6 +59,14 @@ const UI_STRINGS = {
       'Chaque lieu cache un récit. Approchez-vous d’un monument pour écouter son histoire, profiter de l’audio, répondre à la voix et gagner des badges.',
     startExploring: 'Commencer l’exploration',
     signInOrProfile: 'Connexion / Profil',
+    login: 'Connexion',
+    register: 'Inscription',
+    logout: 'Déconnexion',
+    guestPlay: 'Continuer hors ligne / Invité',
+    onlineStatus: 'En ligne',
+    offlineStatus: 'Hors ligne',
+    arrivalBariVecchia: 'Arrivée à Bari Vecchia',
+    bariVecchiaLabel: 'Bari Vecchia',
     mapTab: 'Carte des quêtes',
     questsTab: 'Missions',
     profileTab: 'Profil',
@@ -63,9 +83,13 @@ const UI_STRINGS = {
     completedOpenTag: 'Terminé • Ouvert',
     questPlaceTag: 'Lieu de quête',
     submitAnswer: 'Valider',
+    prevQuestion: 'Précédent',
+    nextQuestion: 'Question suivante',
+    finishQuiz: 'Terminer la quête',
     points: 'Points',
     badges: 'Badges obtenus',
-    offlineBanner: 'Mode hors ligne : progression enregistrée et synchronisée au retour réseau.'
+    offlineBanner: 'Mode hors ligne : progression enregistrée et synchronisée au retour réseau.',
+    loginRequiredForSync: 'Connectez-vous une fois en ligne pour synchroniser votre profil et vos badges.'
   },
   it: {
     welcomeBadge: 'Benvenuti a Bari',
@@ -74,6 +98,14 @@ const UI_STRINGS = {
       'Ogni luogo custodisce un racconto. Raggiungi una tappa per ascoltare la storia, usare l’audio, rispondere a voce e sbloccare badge.',
     startExploring: 'Inizia a esplorare Bari',
     signInOrProfile: 'Accedi / Profilo',
+    login: 'Accedi',
+    register: 'Registrati',
+    logout: 'Esci',
+    guestPlay: 'Continua offline / Ospite',
+    onlineStatus: 'Online',
+    offlineStatus: 'Offline',
+    arrivalBariVecchia: 'Arrivo a Bari Vecchia',
+    bariVecchiaLabel: 'Bari Vecchia',
     mapTab: 'Mappa Missioni',
     questsTab: 'Missioni',
     profileTab: 'Profilo',
@@ -90,9 +122,13 @@ const UI_STRINGS = {
     completedOpenTag: 'Completato • Aperto',
     questPlaceTag: 'Tappa Missione',
     submitAnswer: 'Invia risposta',
+    prevQuestion: 'Precedente',
+    nextQuestion: 'Domanda successiva',
+    finishQuiz: 'Completa missione',
     points: 'Punti',
     badges: 'Badge ottenuti',
-    offlineBanner: 'Modalità offline: progressi salvati e sincronizzati appena torni online.'
+    offlineBanner: 'Modalità offline: progressi salvati e sincronizzati appena torni online.',
+    loginRequiredForSync: 'Accedi quando sei online per sincronizzare profilo e badge sul cloud.'
   },
   es: {
     welcomeBadge: 'Bienvenido a Bari',
@@ -101,6 +137,14 @@ const UI_STRINGS = {
       'Cada lugar guarda una historia. Acércate a un monumento para escuchar su relato, usar audio, responder por voz y ganar insignias.',
     startExploring: 'Empezar a explorar Bari',
     signInOrProfile: 'Iniciar sesión / Perfil',
+    login: 'Iniciar sesión',
+    register: 'Crear cuenta',
+    logout: 'Cerrar sesión',
+    guestPlay: 'Seguir sin conexión / Invitado',
+    onlineStatus: 'En línea',
+    offlineStatus: 'Sin conexión',
+    arrivalBariVecchia: 'Llegada a Bari Vecchia',
+    bariVecchiaLabel: 'Bari Vecchia',
     mapTab: 'Mapa de misiones',
     questsTab: 'Misiones',
     profileTab: 'Perfil',
@@ -117,9 +161,13 @@ const UI_STRINGS = {
     completedOpenTag: 'Completado • Abierto',
     questPlaceTag: 'Lugar de misión',
     submitAnswer: 'Enviar respuesta',
+    prevQuestion: 'Anterior',
+    nextQuestion: 'Siguiente pregunta',
+    finishQuiz: 'Finalizar misión',
     points: 'Puntos',
     badges: 'Insignias ganadas',
-    offlineBanner: 'Modo sin conexión: tu progreso se sincronizará al volver la conexión.'
+    offlineBanner: 'Modo sin conexión: tu progreso se sincronizará al volver la conexión.',
+    loginRequiredForSync: 'Inicia sesión cuando haya conexión para sincronizar tu perfil y tus insignias.'
   },
   de: {
     welcomeBadge: 'Willkommen in Bari',
@@ -128,6 +176,14 @@ const UI_STRINGS = {
       'Jeder Ort hat seine eigene Geschichte. Erreiche einen Ort für die Story, Audio-Vorlesen, Sprachantworten und Abzeichen.',
     startExploring: 'Bari entdecken',
     signInOrProfile: 'Anmelden / Profil',
+    login: 'Anmelden',
+    register: 'Konto erstellen',
+    logout: 'Abmelden',
+    guestPlay: 'Offline / Gast fortsetzen',
+    onlineStatus: 'Online',
+    offlineStatus: 'Offline',
+    arrivalBariVecchia: 'Ankunft in Bari Vecchia',
+    bariVecchiaLabel: 'Bari Vecchia',
     mapTab: 'Quest-Karte',
     questsTab: 'Missionen',
     profileTab: 'Profil',
@@ -144,9 +200,13 @@ const UI_STRINGS = {
     completedOpenTag: 'Erledigt • Offen',
     questPlaceTag: 'Quest-Ort',
     submitAnswer: 'Antwort senden',
+    prevQuestion: 'Zurück',
+    nextQuestion: 'Nächste Frage',
+    finishQuiz: 'Quest abschließen',
     points: 'Punkte',
     badges: 'Verdiente Abzeichen',
-    offlineBanner: 'Offline-Modus: Fortschritt wird lokal gespeichert und später synchronisiert.'
+    offlineBanner: 'Offline-Modus: Fortschritt wird lokal gespeichert und später synchronisiert.',
+    loginRequiredForSync: 'Melde dich online an, um Profil und Abzeichen dauerhaft zu synchronisieren.'
   },
   pt: {
     welcomeBadge: 'Bem-vindo a Bari',
@@ -155,6 +215,14 @@ const UI_STRINGS = {
       'Cada lugar tem uma história. Chegue a um ponto para ouvir o relato, usar áudio, responder por voz e conquistar medalhas.',
     startExploring: 'Começar a explorar Bari',
     signInOrProfile: 'Entrar / Perfil',
+    login: 'Entrar',
+    register: 'Criar conta',
+    logout: 'Sair',
+    guestPlay: 'Continuar offline / Convidado',
+    onlineStatus: 'Online',
+    offlineStatus: 'Offline',
+    arrivalBariVecchia: 'Chegada a Bari Vecchia',
+    bariVecchiaLabel: 'Bari Vecchia',
     mapTab: 'Mapa de missões',
     questsTab: 'Missões',
     profileTab: 'Perfil',
@@ -171,9 +239,13 @@ const UI_STRINGS = {
     completedOpenTag: 'Concluído • Aberto',
     questPlaceTag: 'Local da missão',
     submitAnswer: 'Enviar resposta',
+    prevQuestion: 'Anterior',
+    nextQuestion: 'Próxima pergunta',
+    finishQuiz: 'Concluir missão',
     points: 'Pontos',
     badges: 'Medalhas conquistadas',
-    offlineBanner: 'Modo offline: progresso guardado e sincronizado quando voltar a ficar online.'
+    offlineBanner: 'Modo offline: progresso guardado e sincronizado quando voltar a ficar online.',
+    loginRequiredForSync: 'Entre quando estiver online para sincronizar o perfil e as medalhas.'
   },
   ar: {
     welcomeBadge: 'مرحباً بك في باري',
@@ -182,6 +254,14 @@ const UI_STRINGS = {
       'لكل معلم قصة. اقترب من المكان للاستماع إلى قصته والاختبار الصوتي والإجابة بالصوت وجمع الشارات.',
     startExploring: 'ابدأ استكشاف باري',
     signInOrProfile: 'تسجيل الدخول / الملف',
+    login: 'تسجيل الدخول',
+    register: 'إنشاء حساب',
+    logout: 'تسجيل الخروج',
+    guestPlay: 'متابعة دون اتصال / زائر',
+    onlineStatus: 'متصل',
+    offlineStatus: 'غير متصل',
+    arrivalBariVecchia: 'الوصول إلى باري فيكيا',
+    bariVecchiaLabel: 'باري فيكيا',
     mapTab: 'خريطة المهام',
     questsTab: 'المهام',
     profileTab: 'الملف الشخصي',
@@ -198,9 +278,13 @@ const UI_STRINGS = {
     completedOpenTag: 'مكتمل • مفتوح',
     questPlaceTag: 'موقع مهمة',
     submitAnswer: 'إرسال الإجابة',
+    prevQuestion: 'السابق',
+    nextQuestion: 'السؤال التالي',
+    finishQuiz: 'إنهاء المهمة',
     points: 'نقاط',
     badges: 'الشارات المكتسبة',
-    offlineBanner: 'وضع عدم الاتصال: يتم حفظ التقدم ومزامنته تلقائياً عند عودة الإنترنت.'
+    offlineBanner: 'وضع عدم الاتصال: يتم حفظ التقدم ومزامنته تلقائياً عند عودة الإنترنت.',
+    loginRequiredForSync: 'سجّل الدخول عند الاتصال بالإنترنت لمزامنة ملفك الشخصي وشاراتك.'
   },
   ja: {
     welcomeBadge: 'バーリへようこそ',
@@ -209,6 +293,14 @@ const UI_STRINGS = {
       'すべての名所に物語があります。到着したらストーリーや音声ガイドを聴き、音声でクイズに答えてバッジを集めましょう。',
     startExploring: 'バーリ探索を始める',
     signInOrProfile: 'ログイン / プロフィール',
+    login: 'ログイン',
+    register: '新規登録',
+    logout: 'ログアウト',
+    guestPlay: 'オフライン / ゲストで続行',
+    onlineStatus: 'オンライン',
+    offlineStatus: 'オフライン',
+    arrivalBariVecchia: 'バーリ・ヴェッキアに到着',
+    bariVecchiaLabel: 'バーリ・ヴェッキア',
     mapTab: 'クエストマップ',
     questsTab: 'ミッション',
     profileTab: 'プロフィール',
@@ -225,9 +317,13 @@ const UI_STRINGS = {
     completedOpenTag: '完了・オープン',
     questPlaceTag: 'クエスト地点',
     submitAnswer: '回答を送信',
+    prevQuestion: '前へ',
+    nextQuestion: '次の問題',
+    finishQuiz: 'クエスト完了',
     points: 'ポイント',
     badges: '獲得バッジ',
-    offlineBanner: 'オフラインモード：進捗は保存され、再接続時に自動同期されます。'
+    offlineBanner: 'オフラインモード：進捗は保存され、再接続時に自動同期されます。',
+    loginRequiredForSync: 'オンライン時にログインするとプロフィールとバッジが同期されます。'
   },
   zh: {
     welcomeBadge: '欢迎来到巴里',
@@ -236,6 +332,14 @@ const UI_STRINGS = {
       '每个地标都有一段故事。抵达景点即可聆听故事与语音导览、语音作答并赢取徽章。',
     startExploring: '开始探索巴里',
     signInOrProfile: '登录 / 个人档案',
+    login: '登录',
+    register: '注册账号',
+    logout: '退出登录',
+    guestPlay: '离线 / 访客继续',
+    onlineStatus: '在线',
+    offlineStatus: '离线',
+    arrivalBariVecchia: '抵达巴里老城（Bari Vecchia）',
+    bariVecchiaLabel: '巴里老城',
     mapTab: '任务地图',
     questsTab: '任务',
     profileTab: '个人档案',
@@ -252,9 +356,13 @@ const UI_STRINGS = {
     completedOpenTag: '已完成 • 已解锁',
     questPlaceTag: '任务点',
     submitAnswer: '提交答案',
+    prevQuestion: '上一题',
+    nextQuestion: '下一题',
+    finishQuiz: '完成任务',
     points: '积分',
     badges: '已获徽章',
-    offlineBanner: '离线模式：进度已本地保存，联网后将自动同步。'
+    offlineBanner: '离线模式：进度已本地保存，联网后将自动同步。',
+    loginRequiredForSync: '联网后登录即可同步您的个人档案与徽章。'
   }
 };
 
@@ -268,6 +376,13 @@ export function LanguageProvider({ children }) {
   const currentLangObj =
     TOURIST_LANGUAGES.find((l) => l.code === lang) || TOURIST_LANGUAGES[0];
 
+  const isRtl = lang === 'ar';
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
+  }, [lang, isRtl]);
+
   const t = (key) => UI_STRINGS[lang]?.[key] || UI_STRINGS.en[key] || key;
 
   return (
@@ -278,7 +393,7 @@ export function LanguageProvider({ children }) {
         speechLocale: currentLangObj.speechLocale,
         optionWord: currentLangObj.optionWord,
         spokenPrefix: currentLangObj.spokenPrefix,
-        isRtl: lang === 'ar',
+        isRtl,
         languages: TOURIST_LANGUAGES,
         t
       }}

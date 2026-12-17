@@ -1,259 +1,466 @@
 ﻿import { useEffect, useState } from 'react';
-import { Volume2, Mic, CheckCircle2, X, ArrowRight, Trophy } from 'lucide-react';
+import {
+  X,
+  CheckCircle2,
+  XCircle,
+  Sparkles,
+  Volume2,
+  ChevronLeft,
+  ChevronRight,
+  Award,
+  Lightbulb,
+  UtensilsCrossed
+} from 'lucide-react';
 import { useLanguage } from '../providers/LanguageProvider';
-import { useAuth } from '../providers/AuthProvider';
 
-export default function QuizModal({ quest, voice, onClose, onMoveToNextPlace }) {
-  const { t, optionWord, spokenPrefix } = useLanguage();
-  const { submitQuestAnswer, user } = useAuth();
+function normalizeQuestions(quest) {
+  if (!quest) return [];
 
-  const questions = quest?.questions?.length
-    ? quest.questions
-    : quest
-      ? [
-          {
-            question: quest.question,
-            options: quest.options || [],
-            correct_option_index: 0,
-            points: quest.points || 100
-          }
-        ]
-      : [];
+  if (Array.isArray(quest.questions) && quest.questions.length > 0) {
+    return quest.questions;
+  }
 
-  const [qIndex, setQIndex] = useState(0);
-  const [selectedIndex, setSelectedIndex] = useState(null);
-  const [sessionPoints, setSessionPoints] = useState(0);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [feedback, setFeedback] = useState(null);
-  const [finishedAll, setFinishedAll] = useState(false);
+  if (typeof quest.questions_json === 'string' && quest.questions_json.trim()) {
+    try {
+      const parsed = JSON.parse(quest.questions_json);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    } catch {
+      // Fall back to single-question fields below
+    }
+  }
+
+  let fallbackOptions = quest.options;
+  if (typeof fallbackOptions === 'string') {
+    try {
+      fallbackOptions = JSON.parse(fallbackOptions);
+    } catch {
+      fallbackOptions = [];
+    }
+  }
+
+  return [
+    {
+      question: quest.question,
+      options: Array.isArray(fallbackOptions) ? fallbackOptions : [],
+      correct_option_index: Number(quest.correct_option_index ?? 0),
+      points: Number(quest.points ?? 100)
+    }
+  ];
+}
+
+function getOrecchietteHint(questionText, isPastaQuest) {
+  if (!isPastaQuest) return null;
+  const q = (questionText || '').toLowerCase();
+  if (q.includes('shape') || q.includes('mean')) {
+    return 'Hint: Think of the Italian word "orecchio" (ear) and the curved little dome in the center.';
+  }
+  if (q.includes('nonnas') || q.includes('thumb') || q.includes('wooden')) {
+    return 'Hint: Watch how hands pull the dough toward you and flip the little cap inside out.';
+  }
+  if (q.includes('ingredients') || q.includes('dough')) {
+    return 'Hint: Pure Apulian pasta keeps it humble—no eggs or butter needed here.';
+  }
+  if (q.includes('dish') || q.includes('iconic')) {
+    return 'Hint: A classic Pugliese green vegetable ("cime di rapa") steals the spotlight.';
+  }
+  return 'Hint: Picture a sunny lane in Bari Vecchia with wooden pasta boards outside.';
+}
+
+function getOrecchietteNonnaNote(questionText, isPastaQuest) {
+  if (!isPastaQuest) return null;
+  const q = (questionText || '').toLowerCase();
+  if (q.includes('shape') || q.includes('mean')) {
+    return 'Nonna Note: Each little "ear" has a thin center that cooks tender and a thicker rim that stays pleasantly chewy.';
+  }
+  if (q.includes('nonnas') || q.includes('thumb') || q.includes('wooden')) {
+    return 'Nonna Note: That gentle drag across the wooden board gives orecchiette its rough surface so sauce clings to every bite.';
+  }
+  if (q.includes('ingredients') || q.includes('dough')) {
+    return 'Nonna Note: Semola rimacinata and warm water are all it takes—resting the dough makes shaping much easier.';
+  }
+  if (q.includes('dish') || q.includes('iconic')) {
+    return 'Nonna Note: Many cooks blanch the cime di rapa and cook the orecchiette right in the same water!';
+  }
+  return null;
+}
+
+export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
+  const { t } = useLanguage();
+  const questions = normalizeQuestions(quest);
+  const isPastaQuest =
+    (poi?.name || '').toLowerCase().includes('orecchiette') ||
+    (quest?.title || '').toLowerCase().includes('orecchiette') ||
+    (quest?.title || '').toLowerCase().includes('pasta');
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [showHint, setShowHint] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [finalResult, setFinalResult] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    setQIndex(0);
-    setSelectedIndex(null);
-    setSessionPoints(0);
-    setCorrectCount(0);
-    setFeedback(null);
-    setFinishedAll(false);
-    return () => voice.stopSpeaking();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setCurrentIndex(0);
+    setAnswers({});
+    setShowHint(false);
+    setSubmitting(false);
+    setFinalResult(null);
+    setError('');
   }, [quest?.id]);
 
-  if (!quest) return null;
+  if (!quest || questions.length === 0) return null;
 
-  const currentQuestion = questions[qIndex] || questions[0];
-  const isLastQuestion = qIndex >= questions.length - 1;
+  const activeQuestion = questions[currentIndex] || questions[0];
+  const selectedOption = answers[currentIndex];
+  const hasAnsweredCurrent = selectedOption !== undefined;
+  const isCorrectCurrent =
+    hasAnsweredCurrent && Number(selectedOption) === Number(activeQuestion.correct_option_index);
 
-  const readQuizAloud = () => {
-    const optionsSpeech = (currentQuestion.options || [])
-      .map((opt, idx) => `${optionWord} ${idx + 1}: ${opt}.`)
-      .join(' ');
-    voice.speak(`${currentQuestion.question} ${optionsSpeech}`);
+  const totalQuestions = questions.length;
+  const isLastQuestion = currentIndex === totalQuestions - 1;
+  const allAnswered = questions.every((_, idx) => answers[idx] !== undefined);
+  const hintText = getOrecchietteHint(activeQuestion.question, isPastaQuest);
+  const nonnaNote = getOrecchietteNonnaNote(activeQuestion.question, isPastaQuest);
+
+  const handleSelectOption = (idx) => {
+    if (finalResult || submitting) return;
+    setError('');
+    setAnswers((prev) => ({ ...prev, [currentIndex]: idx }));
   };
 
-  const advanceToNextQuestion = () => {
-    setSelectedIndex(null);
-    setFeedback(null);
-    setQIndex((prev) => prev + 1);
+  const handleGoToQuestion = (nextIdx) => {
+    if (nextIdx < 0 || nextIdx >= totalQuestions || submitting) return;
+    setError('');
+    setShowHint(false);
+    setCurrentIndex(nextIdx);
   };
 
-  const handleSubmit = async (idxToSubmit = selectedIndex) => {
-    if (idxToSubmit === null || idxToSubmit === undefined) return;
+  const handleFinishQuiz = async () => {
+    if (!allAnswered) {
+      setError(t('selectAnswerFirst') || 'Please answer every question before finishing.');
+      return;
+    }
+
     setSubmitting(true);
-    setFeedback(null);
-
-    const isCorrect = idxToSubmit === currentQuestion.correct_option_index;
-    const ptsForThisQ = isCorrect ? (currentQuestion.points || 50) : 0;
-    const nextSessionPoints = sessionPoints + ptsForThisQ;
-    const nextCorrectCount = correctCount + (isCorrect ? 1 : 0);
+    setError('');
 
     try {
-      let serverRes = null;
-      if (isLastQuestion) {
-        serverRes = await submitQuestAnswer(
-          quest.id,
-          idxToSubmit,
-          qIndex,
-          nextSessionPoints
-        );
-      }
+      const correctCount = questions.reduce((acc, q, idx) => {
+        return acc + (Number(answers[idx]) === Number(q.correct_option_index) ? 1 : 0);
+      }, 0);
 
-      setSessionPoints(nextSessionPoints);
-      setCorrectCount(nextCorrectCount);
-      setFeedback({
-        correct: isCorrect,
-        ptsForThisQ,
-        message: isCorrect
-          ? `+${ptsForThisQ} ${t('points')}`
-          : `${currentQuestion.options?.[currentQuestion.correct_option_index] || ''}`,
-        newBadges: serverRes?.newBadges || []
+      const totalPoints = Number(quest.points || 100);
+      const earnedPoints =
+        correctCount === totalQuestions
+          ? totalPoints
+          : Math.round((correctCount / totalQuestions) * totalPoints);
+
+      const passed = correctCount > 0;
+      const response = await onComplete?.({
+        quest,
+        poi,
+        selectedOption: answers[0] ?? 0,
+        answers,
+        correctCount,
+        totalQuestions,
+        earnedPoints,
+        passed
       });
 
-      if (isLastQuestion) {
-        setFinishedAll(true);
-      } else if (isCorrect) {
-        setTimeout(() => {
-          advanceToNextQuestion();
-        }, 700);
-      }
+      setFinalResult({
+        correct: passed,
+        correctCount,
+        totalQuestions,
+        points_earned: response?.points_earned ?? (passed ? earnedPoints : 0),
+        message:
+          response?.message ||
+          (correctCount === totalQuestions
+            ? isPastaQuest
+              ? `Bravissimo! You mastered every orecchiette detail (${correctCount}/${totalQuestions})!`
+              : `Perfect score! All ${totalQuestions} answers are correct.`
+            : passed
+              ? `You answered ${correctCount} of ${totalQuestions} questions right!`
+              : `You answered 0 of ${totalQuestions} correctly — review and try again!`)
+      });
     } catch (err) {
-      setFeedback({ correct: false, ptsForThisQ: 0, message: err.message });
+      setError(err?.message || 'Could not submit quiz.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleVoiceAnswer = () => {
-    voice.listenForOption(currentQuestion.options || [], (matchedIdx) => {
-      setSelectedIndex(matchedIdx);
-      voice.speak(`${spokenPrefix} ${matchedIdx + 1}: ${currentQuestion.options[matchedIdx]}`);
-      handleSubmit(matchedIdx);
-    });
-  };
+  const theme = isPastaQuest
+    ? {
+        modalBorder: '2px solid #f59e0b',
+        modalBg: 'linear-gradient(180deg, #fffbeb 0%, #ffffff 34%)',
+        badgeBg: '#fef3c7',
+        badgeColor: '#92400e',
+        accent: '#d97706',
+        accentSoft: '#fffbeb',
+        accentBorder: '#f59e0b'
+      }
+    : {
+        modalBorder: '1px solid #fed7aa',
+        modalBg: '#ffffff',
+        badgeBg: '#ffedd5',
+        badgeColor: '#c2410c',
+        accent: '#ea580c',
+        accentSoft: '#fff7ed',
+        accentBorder: '#fdba74'
+      };
 
   return (
-    <div style={styles.backdrop}>
-      <div style={styles.modal} role="dialog" aria-modal="true">
+    <div style={styles.backdrop} role="dialog" aria-modal="true" aria-label={quest.title}>
+      <div
+        style={{
+          ...styles.modal,
+          border: theme.modalBorder,
+          background: theme.modalBg
+        }}
+      >
         <div style={styles.header}>
           <div>
-            <span style={styles.stepPill}>
-              {qIndex + 1} / {questions.length}
-            </span>
+            <div style={styles.eyebrowRow}>
+              <span
+                style={{
+                  ...styles.badge,
+                  background: theme.badgeBg,
+                  color: theme.badgeColor
+                }}
+              >
+                {isPastaQuest ? <UtensilsCrossed size={14} /> : <Sparkles size={14} />}
+                <bdi>
+                  {isPastaQuest
+                    ? 'Nonna’s Pasta Kitchen • Bari Vecchia'
+                    : poi?.name || t('questPlaceTag')}
+                </bdi>
+              </span>
+              <span style={styles.pointsPill}>+{quest.points} pts</span>
+            </div>
             <h2 style={styles.title}><bdi>{quest.title}</bdi></h2>
-            <span style={styles.meta}>
-              <bdi>{quest.poi_name}</bdi> • +{quest.points} {t('points')}
-            </span>
+            {quest.description && (
+              <p style={styles.subtitle}><bdi>{quest.description}</bdi></p>
+            )}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close quiz" style={styles.closeBtn}>
+
+          <button
+            type="button"
+            onClick={onClose}
+            style={styles.closeBtn}
+            aria-label="Close quiz"
+          >
             <X size={18} />
           </button>
         </div>
 
-        {!finishedAll ? (
-          <>
-            <p style={styles.question}>
-              <bdi>{currentQuestion.question}</bdi>
-            </p>
+        <div style={styles.stepperRow}>
+          <div style={styles.stepPills}>
+            {questions.map((q, idx) => {
+              const isCurrent = idx === currentIndex;
+              const isAnswered = answers[idx] !== undefined;
+              const isRight =
+                isAnswered && Number(answers[idx]) === Number(q.correct_option_index);
 
-            <div style={styles.voiceBar}>
-              <button type="button" onClick={readQuizAloud} style={styles.voiceBtn}>
-                <Volume2 size={16} />
-                {t('listenQuiz')}
-              </button>
+              let pillStyle = styles.stepPillIdle;
+              if (isCurrent) {
+                pillStyle = {
+                  ...styles.stepPillActive,
+                  background: theme.accent,
+                  borderColor: theme.accent
+                };
+              } else if (isAnswered) {
+                pillStyle = isRight ? styles.stepPillRight : styles.stepPillWrong;
+              }
 
-              <button
-                type="button"
-                onClick={handleVoiceAnswer}
-                style={{
-                  ...styles.voiceBtn,
-                  background: voice.isListening ? '#dc2626' : '#0284c7'
-                }}
-              >
-                <Mic size={16} />
-                {voice.isListening ? t('listening') : t('voiceAnswer')}
-              </button>
-            </div>
-
-            {voice.lastTranscript && (
-              <div style={styles.transcript}>
-                <bdi>"{voice.lastTranscript}"</bdi>
-              </div>
-            )}
-
-            <div style={styles.options}>
-              {(currentQuestion.options || []).map((opt, idx) => (
+              return (
                 <button
-                  type="button"
                   key={idx}
-                  onClick={() => setSelectedIndex(idx)}
-                  style={{
-                    ...styles.optionBtn,
-                    borderColor: selectedIndex === idx ? '#ea580c' : '#cbd5e1',
-                    background: selectedIndex === idx ? '#ffedd5' : '#f8fafc'
-                  }}
+                  type="button"
+                  onClick={() => handleGoToQuestion(idx)}
+                  style={{ ...styles.stepPill, ...pillStyle }}
                 >
-                  <strong>{idx + 1}.</strong> <bdi>{opt}</bdi>
+                  Q{idx + 1}
                 </button>
-              ))}
-            </div>
+              );
+            })}
+          </div>
 
-            {!feedback ? (
-              <button
-                type="button"
-                disabled={selectedIndex === null || submitting}
-                onClick={() => handleSubmit(selectedIndex)}
-                style={styles.submitBtn}
-              >
-                {submitting ? '...' : t('submitAnswer')}
-              </button>
-            ) : (
-              <div style={{ marginTop: '12px' }}>
-                <div
-                  style={{
-                    ...styles.feedback,
-                    background: feedback.correct ? '#dcfce7' : '#fee2e2',
-                    color: feedback.correct ? '#166534' : '#991b1b'
-                  }}
-                >
-                  <CheckCircle2 size={18} />
-                  <div>
-                    <strong>
-                      <bdi>{feedback.message}</bdi>
-                    </strong>
-                  </div>
-                </div>
+          <span style={styles.counterText}>
+            {currentIndex + 1} / {totalQuestions}
+          </span>
+        </div>
 
-                {!isLastQuestion && !feedback.correct && (
-                  <button type="button" onClick={advanceToNextQuestion} style={styles.nextQBtn}>
-                    <bdi>
-                      {qIndex + 2} / {questions.length}
-                    </bdi>
-                    <ArrowRight size={17} />
-                  </button>
-                )}
-              </div>
-            )}
-          </>
-        ) : (
-          <div style={styles.finalBox}>
-            <Trophy size={34} color="#ea580c" />
-            <h3 style={{ margin: '8px 0 4px' }}>
-              <bdi>{quest.poi_name}</bdi>
-            </h3>
-            <div style={styles.scoreLine}>
-              +{sessionPoints} {t('points')} ({correctCount}/{questions.length})
-            </div>
-            {user && (
-              <div style={styles.totalLine}>
-                {t('points')}: <strong>{user.total_points}</strong>
-              </div>
-            )}
-            {feedback?.newBadges?.length > 0 && (
-              <div style={styles.badgeNote}>
-                {feedback.newBadges.map((b) => b.name).join(', ')}
-              </div>
-            )}
-
-            <div style={styles.finalActions}>
-              {onMoveToNextPlace && (
+        <div style={styles.questionCard}>
+          <div style={styles.questionTop}>
+            <span style={styles.qLabel}>
+              {isPastaQuest ? `Pasta Bite ${currentIndex + 1}` : `Question ${currentIndex + 1}`}
+            </span>
+            <div style={styles.questionTools}>
+              {hintText && !hasAnsweredCurrent && !finalResult && (
                 <button
                   type="button"
-                  onClick={() => {
-                    onClose();
-                    onMoveToNextPlace();
-                  }}
-                  style={styles.nextPlaceBtn}
+                  onClick={() => setShowHint((prev) => !prev)}
+                  style={styles.hintBtn}
                 >
-                  <ArrowRight size={17} />
-                  <bdi>{t('simulateArrival')}</bdi>
+                  <Lightbulb size={14} />
+                  {showHint ? 'Hide Hint' : 'Hint'}
                 </button>
               )}
-              <button type="button" onClick={onClose} style={styles.doneBtn}>
-                {t('mapTab')}
-              </button>
+              {voice?.speak && (
+                <button
+                  type="button"
+                  onClick={() => voice.speak(activeQuestion.question)}
+                  style={styles.listenBtn}
+                >
+                  <Volume2 size={14} />
+                  {t('listenStory') || 'Listen'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <p style={styles.questionText}><bdi>{activeQuestion.question}</bdi></p>
+
+          {showHint && hintText && !hasAnsweredCurrent && !finalResult && (
+            <div style={styles.hintBox}>
+              <Lightbulb size={15} color="#b45309" />
+              <span><bdi>{hintText}</bdi></span>
+            </div>
+          )}
+
+          <div style={styles.optionsList}>
+            {(activeQuestion.options || []).map((option, idx) => {
+              const isSelected = Number(selectedOption) === idx;
+              const isRightOption = idx === Number(activeQuestion.correct_option_index);
+
+              let optionStyle = styles.optionBtn;
+              if (hasAnsweredCurrent) {
+                if (isRightOption) {
+                  optionStyle = { ...styles.optionBtn, ...styles.optionCorrect };
+                } else if (isSelected) {
+                  optionStyle = { ...styles.optionBtn, ...styles.optionWrong };
+                }
+              } else if (isSelected) {
+                optionStyle = {
+                  ...styles.optionBtn,
+                  borderColor: theme.accent,
+                  background: theme.accentSoft
+                };
+              }
+
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleSelectOption(idx)}
+                  style={optionStyle}
+                >
+                  <span style={styles.optionLetter}>
+                    {String.fromCharCode(65 + idx)}
+                  </span>
+                  <span style={styles.optionLabel}><bdi>{option}</bdi></span>
+                  {hasAnsweredCurrent && isRightOption && (
+                    <CheckCircle2 size={18} color="#16a34a" />
+                  )}
+                  {hasAnsweredCurrent && isSelected && !isRightOption && (
+                    <XCircle size={18} color="#dc2626" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {hasAnsweredCurrent && !finalResult && (
+            <div
+              style={{
+                ...styles.instantFeedback,
+                background: isCorrectCurrent ? '#dcfce7' : '#fef3c7',
+                color: isCorrectCurrent ? '#166534' : '#92400e'
+              }}
+            >
+              <div>
+                <strong>
+                  {isCorrectCurrent
+                    ? isPastaQuest
+                      ? 'Buonissimo! Spot on!'
+                      : 'Correct!'
+                    : 'Not quite — check the highlighted right answer.'}
+                </strong>
+                {nonnaNote && <div style={styles.nonnaNoteText}><bdi>{nonnaNote}</bdi></div>}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {error && <div style={styles.errorBox}><bdi>{error}</bdi></div>}
+
+        {finalResult && (
+          <div
+            style={{
+              ...styles.resultBox,
+              background: finalResult.correct ? '#ecfdf5' : '#fffbeb',
+              borderColor: finalResult.correct ? '#6ee7b7' : '#fcd34d'
+            }}
+          >
+            <div style={styles.resultHeader}>
+              <Award
+                size={20}
+                color={finalResult.correct ? '#059669' : '#d97706'}
+              />
+              <strong><bdi>{finalResult.message}</bdi></strong>
+            </div>
+            <div style={styles.resultMeta}>
+              Score: {finalResult.correctCount} / {finalResult.totalQuestions} • Earned:{' '}
+              <strong>+{finalResult.points_earned} pts</strong>
             </div>
           </div>
         )}
+
+        <div style={styles.footer}>
+          <button
+            type="button"
+            onClick={() => handleGoToQuestion(currentIndex - 1)}
+            disabled={currentIndex === 0 || submitting}
+            style={{
+              ...styles.navBtn,
+              opacity: currentIndex === 0 || submitting ? 0.45 : 1
+            }}
+          >
+            <ChevronLeft size={16} />
+            Previous
+          </button>
+
+          <div style={styles.rightFooterActions}>
+            {!isLastQuestion ? (
+              <button
+                type="button"
+                onClick={() => handleGoToQuestion(currentIndex + 1)}
+                disabled={submitting}
+                style={{
+                  ...styles.primaryBtn,
+                  background: theme.accent
+                }}
+              >
+                Next
+                <ChevronRight size={16} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleFinishQuiz}
+                disabled={submitting}
+                style={{
+                  ...styles.finishBtn,
+                  opacity: submitting ? 0.7 : 1
+                }}
+              >
+                {submitting ? 'Saving...' : 'Finish'}
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -263,128 +470,325 @@ const styles = {
   backdrop: {
     position: 'fixed',
     inset: 0,
-    background: 'rgba(15, 23, 42, 0.65)',
+    background: 'rgba(15, 23, 42, 0.55)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     padding: '16px',
-    zIndex: 1000
+    zIndex: 2000
   },
   modal: {
-    background: '#fff',
-    borderRadius: '22px',
-    maxWidth: '540px',
     width: '100%',
+    maxWidth: '580px',
+    maxHeight: '90vh',
+    overflowY: 'auto',
+    borderRadius: '24px',
     padding: '22px',
-    boxShadow: '0 20px 40px rgba(0,0,0,0.22)'
+    boxShadow: '0 24px 60px rgba(15, 23, 42, 0.25)'
   },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' },
-  stepPill: {
-    display: 'inline-block',
-    background: '#ffedd5',
-    color: '#c2410c',
-    fontWeight: 800,
-    fontSize: '0.78rem',
-    padding: '3px 10px',
+  header: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: '12px'
+  },
+  eyebrowRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    flexWrap: 'wrap',
+    marginBottom: '8px'
+  },
+  badge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    padding: '4px 10px',
     borderRadius: '999px',
-    marginBottom: '6px'
+    fontSize: '0.78rem',
+    fontWeight: 700
   },
-  title: { margin: 0, fontSize: '1.25rem' },
-  meta: { fontSize: '0.85rem', color: '#64748b' },
-  closeBtn: { border: 'none', background: '#f1f5f9', borderRadius: '10px', padding: '6px', cursor: 'pointer' },
-  question: { fontSize: '1.05rem', fontWeight: 700, margin: '16px 0 12px', color: '#0f172a' },
-  voiceBar: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' },
-  voiceBtn: {
+  pointsPill: {
+    background: '#e0f2fe',
+    color: '#0369a1',
+    padding: '4px 10px',
+    borderRadius: '999px',
+    fontSize: '0.78rem',
+    fontWeight: 800
+  },
+  title: {
+    margin: 0,
+    fontSize: '1.35rem',
+    color: '#0f172a'
+  },
+  subtitle: {
+    margin: '6px 0 0',
+    fontSize: '0.9rem',
+    color: '#475569',
+    lineHeight: 1.45
+  },
+  closeBtn: {
+    background: '#f1f5f9',
+    color: '#334155',
+    border: '1px solid #cbd5e1',
+    borderRadius: '12px',
+    padding: '8px',
+    cursor: 'pointer',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  stepperRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '10px',
+    marginTop: '16px',
+    paddingBottom: '12px',
+    borderBottom: '1px solid #f1f5f9',
+    flexWrap: 'wrap'
+  },
+  stepPills: {
+    display: 'flex',
+    gap: '6px',
+    flexWrap: 'wrap'
+  },
+  stepPill: {
+    padding: '5px 10px',
+    borderRadius: '999px',
+    fontSize: '0.78rem',
+    fontWeight: 800,
+    border: '1px solid #cbd5e1',
+    cursor: 'pointer'
+  },
+  stepPillIdle: {
+    background: '#f8fafc',
+    color: '#475569'
+  },
+  stepPillActive: {
+    color: '#ffffff'
+  },
+  stepPillRight: {
+    background: '#dcfce7',
+    borderColor: '#86efac',
+    color: '#166534'
+  },
+  stepPillWrong: {
+    background: '#fee2e2',
+    borderColor: '#fca5a5',
+    color: '#991b1b'
+  },
+  counterText: {
+    fontSize: '0.82rem',
+    fontWeight: 700,
+    color: '#64748b'
+  },
+  questionCard: {
+    marginTop: '14px',
+    background: '#fffdf9',
+    border: '1px solid #fde68a',
+    borderRadius: '18px',
+    padding: '16px'
+  },
+  questionTop: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '8px',
+    marginBottom: '8px',
+    flexWrap: 'wrap'
+  },
+  qLabel: {
+    fontSize: '0.78rem',
+    fontWeight: 800,
+    textTransform: 'uppercase',
+    color: '#b45309'
+  },
+  questionTools: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px'
+  },
+  hintBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    background: '#fef3c7',
+    color: '#92400e',
+    border: '1px solid #fcd34d',
+    borderRadius: '999px',
+    padding: '4px 10px',
+    fontSize: '0.76rem',
+    fontWeight: 700,
+    cursor: 'pointer'
+  },
+  listenBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    background: '#fff7ed',
+    color: '#c2410c',
+    border: '1px solid #fdba74',
+    borderRadius: '999px',
+    padding: '4px 10px',
+    fontSize: '0.76rem',
+    fontWeight: 700,
+    cursor: 'pointer'
+  },
+  questionText: {
+    margin: '0 0 14px',
+    fontSize: '1.05rem',
+    fontWeight: 700,
+    color: '#0f172a',
+    lineHeight: 1.45
+  },
+  hintBox: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    marginBottom: '12px',
+    padding: '9px 12px',
+    borderRadius: '12px',
+    background: '#fef9c3',
+    border: '1px solid #fde047',
+    color: '#713f12',
+    fontSize: '0.84rem',
+    fontWeight: 600
+  },
+  optionsList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px'
+  },
+  optionBtn: {
+    width: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    textAlign: 'left',
+    padding: '11px 13px',
+    borderRadius: '14px',
+    border: '1px solid #e2e8f0',
+    background: '#ffffff',
+    color: '#0f172a',
+    fontWeight: 600,
+    cursor: 'pointer'
+  },
+  optionCorrect: {
+    background: '#dcfce7',
+    borderColor: '#22c55e',
+    color: '#14532d'
+  },
+  optionWrong: {
+    background: '#fee2e2',
+    borderColor: '#ef4444',
+    color: '#7f1d1d'
+  },
+  optionLetter: {
+    width: '24px',
+    height: '24px',
+    borderRadius: '999px',
+    background: '#f1f5f9',
+    color: '#334155',
+    fontSize: '0.78rem',
+    fontWeight: 800,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0
+  },
+  optionLabel: {
+    flex: 1,
+    fontSize: '0.94rem',
+    lineHeight: 1.35
+  },
+  instantFeedback: {
+    marginTop: '12px',
+    padding: '10px 12px',
+    borderRadius: '12px',
+    fontSize: '0.86rem'
+  },
+  nonnaNoteText: {
+    marginTop: '4px',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    lineHeight: 1.4
+  },
+  errorBox: {
+    marginTop: '12px',
+    padding: '10px 12px',
+    borderRadius: '12px',
+    background: '#fee2e2',
+    color: '#991b1b',
+    fontSize: '0.86rem',
+    fontWeight: 700
+  },
+  resultBox: {
+    marginTop: '14px',
+    padding: '14px',
+    borderRadius: '16px',
+    border: '1px solid #cbd5e1'
+  },
+  resultHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    fontSize: '0.98rem',
+    color: '#0f172a'
+  },
+  resultMeta: {
+    marginTop: '6px',
+    fontSize: '0.88rem',
+    color: '#334155',
+    fontWeight: 600
+  },
+  footer: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '10px',
+    marginTop: '18px',
+    paddingTop: '14px',
+    borderTop: '1px solid #f1f5f9'
+  },
+  rightFooterActions: {
+    display: 'flex',
+    gap: '8px',
+    alignItems: 'center'
+  },
+  navBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    background: '#ffffff',
+    color: '#0f172a',
+    border: '1px solid #cbd5e1',
+    borderRadius: '12px',
+    padding: '10px 14px',
+    fontWeight: 700,
+    cursor: 'pointer'
+  },
+  primaryBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '12px',
+    padding: '10px 16px',
+    fontWeight: 700,
+    cursor: 'pointer'
+  },
+  finishBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '6px',
-    background: '#0f172a',
-    color: '#fff',
+    background: '#16a34a',
+    color: '#ffffff',
     border: 'none',
     borderRadius: '12px',
-    padding: '8px 12px',
-    cursor: 'pointer',
-    fontWeight: 600
-  },
-  transcript: { fontSize: '0.85rem', color: '#475569', marginBottom: '8px', fontStyle: 'italic' },
-  options: { display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' },
-  optionBtn: {
-    textAlign: 'left',
-    padding: '12px',
-    borderRadius: '12px',
-    border: '2px solid #cbd5e1',
-    cursor: 'pointer',
-    fontSize: '0.95rem'
-  },
-  submitBtn: {
-    width: '100%',
-    padding: '12px',
-    background: '#0284c7',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '12px',
-    fontWeight: 700,
-    fontSize: '1rem',
-    cursor: 'pointer'
-  },
-  feedback: {
-    padding: '12px',
-    borderRadius: '12px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px'
-  },
-  nextQBtn: {
-    marginTop: '10px',
-    width: '100%',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-    padding: '11px',
-    background: '#ea580c',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '12px',
-    fontWeight: 700,
-    cursor: 'pointer'
-  },
-  finalBox: {
-    textAlign: 'center',
-    padding: '16px 6px'
-  },
-  scoreLine: { fontSize: '1.35rem', fontWeight: 800, color: '#0284c7', marginTop: '6px' },
-  totalLine: { fontSize: '1rem', color: '#0f172a', marginTop: '6px' },
-  badgeNote: {
-    marginTop: '10px',
-    background: '#fef3c7',
-    color: '#92400e',
-    padding: '8px 12px',
-    borderRadius: '10px',
-    fontWeight: 700
-  },
-  finalActions: { display: 'flex', gap: '10px', marginTop: '18px', flexWrap: 'wrap' },
-  nextPlaceBtn: {
-    flex: '1 1 200px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px',
-    background: '#ea580c',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '12px',
-    padding: '12px 16px',
-    fontWeight: 700,
-    cursor: 'pointer'
-  },
-  doneBtn: {
-    background: '#e2e8f0',
-    color: '#0f172a',
-    border: 'none',
-    borderRadius: '12px',
-    padding: '12px 16px',
-    fontWeight: 700,
+    padding: '10px 18px',
+    fontWeight: 800,
     cursor: 'pointer'
   }
 };

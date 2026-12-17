@@ -4,12 +4,17 @@ import { useLanguage } from './LanguageProvider';
 
 const AuthContext = createContext(null);
 
+const OFFLINE_POINTS_KEY = 'bariquest_offline_points';
+
 export function AuthProvider({ children }) {
   const { lang } = useLanguage();
   const [token, setToken] = useState(() => localStorage.getItem('bariquest_token') || '');
   const [user, setUser] = useState(null);
   const [badges, setBadges] = useState([]);
   const [progress, setProgress] = useState([]);
+  const [offlinePoints, setOfflinePoints] = useState(() =>
+    Number(localStorage.getItem(OFFLINE_POINTS_KEY) || 0)
+  );
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [queuedCount, setQueuedCount] = useState(0);
 
@@ -19,7 +24,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const refreshProfile = useCallback(async () => {
-    if (!token) return;
+    if (!token || !navigator.onLine) return;
     try {
       const [profile, prog] = await Promise.all([
         api.getProfile(token),
@@ -38,13 +43,19 @@ export function AuthProvider({ children }) {
     const queued = await getQueuedActions();
     if (queued.length === 0) return;
 
-    const report = await api.syncActions(queued, token, lang);
-    await clearQueuedActions();
-    setQueuedCount(0);
-    if (report?.profile) {
-      setUser(report.profile.user);
-      setBadges(report.profile.badges || []);
-      setProgress(report.profile.progress || []);
+    try {
+      const report = await api.syncActions(queued, token, lang);
+      await clearQueuedActions();
+      setQueuedCount(0);
+      localStorage.removeItem(OFFLINE_POINTS_KEY);
+      setOfflinePoints(0);
+      if (report?.profile) {
+        setUser(report.profile.user);
+        setBadges(report.profile.badges || []);
+        setProgress(report.profile.progress || []);
+      }
+    } catch {
+      // Keep queued actions if sync fails temporarily
     }
   }, [token, lang]);
 
@@ -67,8 +78,10 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (token) {
       localStorage.setItem('bariquest_token', token);
-      refreshProfile();
-      flushOfflineQueue();
+      if (navigator.onLine) {
+        refreshProfile();
+        flushOfflineQueue();
+      }
     } else {
       localStorage.removeItem('bariquest_token');
       setUser(null);
@@ -78,12 +91,18 @@ export function AuthProvider({ children }) {
   }, [token, refreshProfile, flushOfflineQueue]);
 
   const login = async (email, password) => {
+    if (!navigator.onLine) {
+      throw new Error('You are offline. You can continue playing offline and sign in when reconnected.');
+    }
     const res = await api.login({ email, password });
     setToken(res.token);
     setUser(res.user);
   };
 
   const register = async (username, email, password) => {
+    if (!navigator.onLine) {
+      throw new Error('You are offline. Connect to the internet to create an account.');
+    }
     const res = await api.register({ username, email, password });
     setToken(res.token);
     setUser(res.user);
@@ -97,9 +116,7 @@ export function AuthProvider({ children }) {
     questionIndex = 0,
     earnedPointsOverride = null
   ) => {
-    if (!token) {
-      throw new Error('Please sign in first to record quest points.');
-    }
+    const fallbackPoints = earnedPointsOverride ?? 10;
 
     if (!navigator.onLine) {
       await enqueueOfflineAction({
@@ -107,14 +124,29 @@ export function AuthProvider({ children }) {
         questId,
         selectedOptionIndex,
         questionIndex,
-        earnedPoints: earnedPointsOverride
+        earnedPoints: fallbackPoints
       });
       await refreshQueueCount();
+      const nextOfflinePts = offlinePoints + fallbackPoints;
+      setOfflinePoints(nextOfflinePts);
+      localStorage.setItem(OFFLINE_POINTS_KEY, String(nextOfflinePts));
+
       return {
         correct: true,
         offlineQueued: true,
-        pointsEarned: earnedPointsOverride || 0,
-        message: 'Saved offline! Will sync automatically when reconnected.'
+        pointsEarned: fallbackPoints,
+        message: token
+          ? 'Saved offline! Will sync automatically when reconnected.'
+          : 'Saved offline in guest mode! Sign in when online to sync your cloud profile.'
+      };
+    }
+
+    if (!token) {
+      return {
+        correct: true,
+        guestOnly: true,
+        pointsEarned: 0,
+        message: 'Answered in guest mode. Sign in to save points to your profile.'
       };
     }
 
@@ -139,6 +171,7 @@ export function AuthProvider({ children }) {
         user,
         badges,
         progress,
+        offlinePoints,
         isOnline,
         queuedCount,
         login,

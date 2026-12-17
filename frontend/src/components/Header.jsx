@@ -47,7 +47,7 @@ export default function Header({ onGoWelcome }) {
           }}
         >
           {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
-          {isOnline ? 'Online' : `Offline (${queuedCount})`}
+          {isOnline ? t('onlineStatus') : `${t('offlineStatus')} (${queuedCount})`}
         </span>
 
         {user && (

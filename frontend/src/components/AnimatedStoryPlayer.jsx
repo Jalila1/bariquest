@@ -1,5 +1,14 @@
 ﻿import { useEffect, useState } from 'react';
-import { Volume2, Square, Sparkles, ArrowRight, Play, Pause, SkipForward } from 'lucide-react';
+import {
+  Volume2,
+  Square,
+  Sparkles,
+  ArrowRight,
+  Play,
+  Pause,
+  SkipForward,
+  Coffee
+} from 'lucide-react';
 import { useLanguage } from '../providers/LanguageProvider';
 
 const STORY_CHAPTERS = [
@@ -16,6 +25,23 @@ const STORY_CHAPTERS = [
     chapterLabel: 'Chapter 3 • Living Heritage'
   }
 ];
+
+function getLocalTipForPoi(poi) {
+  const name = (poi?.name || '').toLowerCase();
+  if (name.includes('orecchiette')) {
+    return 'Tip: Pair handmade orecchiette alle cime di rapa with warm focaccia barese from a Bari bakery.';
+  }
+  if (name.includes('mercantile') || name.includes('ferrarese')) {
+    return 'Tip: Piazza Mercantile & Piazza del Ferrarese shine at golden hour for a relaxed sunset aperitivo.';
+  }
+  if (name.includes('pomodoro') || name.includes('lungomare')) {
+    return 'Tip: Walk along the sea breeze or head to Pane e Pomodoro ("Bread and Tomato") beach to cool off.';
+  }
+  if (name.includes('nicola') || name.includes('sabino') || name.includes('russa')) {
+    return 'Tip: Check dress and quiet-hour etiquette before stepping inside churches and chapels.';
+  }
+  return 'Tip: Stroll Bari Vecchia’s narrow lanes and take your time before opening the arrival quiz.';
+}
 
 function buildChapters(poi) {
   if (!poi) return [];
@@ -51,7 +77,7 @@ export default function AnimatedStoryPlayer({ poi, voice, onOpenQuiz }) {
     setChapterIdx(0);
     setIsPlaying(false);
     return () => {
-      voice.stopSpeaking();
+      voice?.stopSpeaking?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poi?.id]);
@@ -64,7 +90,19 @@ export default function AnimatedStoryPlayer({ poi, voice, onOpenQuiz }) {
       chapterIdx === 0 ? `${poi.name}. ${current.caption}` : current.caption;
 
     let timer = null;
-    voice.speak(spokenText, () => {
+    if (voice?.speak) {
+      voice.speak(spokenText, () => {
+        timer = setTimeout(() => {
+          setChapterIdx((prev) => {
+            if (prev + 1 < chapters.length) {
+              return prev + 1;
+            }
+            setIsPlaying(false);
+            return 0;
+          });
+        }, 500);
+      });
+    } else {
       timer = setTimeout(() => {
         setChapterIdx((prev) => {
           if (prev + 1 < chapters.length) {
@@ -73,8 +111,8 @@ export default function AnimatedStoryPlayer({ poi, voice, onOpenQuiz }) {
           setIsPlaying(false);
           return 0;
         });
-      }, 500);
-    });
+      }, 4500);
+    }
 
     return () => {
       if (timer) clearTimeout(timer);
@@ -85,6 +123,7 @@ export default function AnimatedStoryPlayer({ poi, voice, onOpenQuiz }) {
   if (!poi || chapters.length === 0) return null;
 
   const active = chapters[chapterIdx] || chapters[0];
+  const localTip = getLocalTipForPoi(poi);
 
   const handlePlayStory = () => {
     setChapterIdx(0);
@@ -93,15 +132,15 @@ export default function AnimatedStoryPlayer({ poi, voice, onOpenQuiz }) {
 
   const handleStopStory = () => {
     setIsPlaying(false);
-    voice.stopSpeaking();
+    voice?.stopSpeaking?.();
   };
 
   const handleNextChapter = () => {
-    voice.stopSpeaking();
+    voice?.stopSpeaking?.();
     const nextIdx = (chapterIdx + 1) % chapters.length;
     setChapterIdx(nextIdx);
     if (isPlaying) {
-      voice.speak(chapters[nextIdx].caption);
+      voice?.speak?.(chapters[nextIdx].caption);
     }
   };
 
@@ -159,16 +198,23 @@ export default function AnimatedStoryPlayer({ poi, voice, onOpenQuiz }) {
         </div>
       </div>
 
+      <div style={styles.tipBar}>
+        <Coffee size={15} color="#b45309" />
+        <span>
+          <bdi>{localTip}</bdi>
+        </span>
+      </div>
+
       <div style={styles.chapterBar}>
         {chapters.map((ch, idx) => (
           <button
             key={idx}
             type="button"
             onClick={() => {
-              voice.stopSpeaking();
+              voice?.stopSpeaking?.();
               setChapterIdx(idx);
               if (isPlaying) {
-                voice.speak(ch.caption);
+                voice?.speak?.(ch.caption);
               }
             }}
             style={{
@@ -188,24 +234,24 @@ export default function AnimatedStoryPlayer({ poi, voice, onOpenQuiz }) {
           <button type="button" onClick={handlePlayStory} style={styles.playBtn}>
             <Play size={16} />
             <Volume2 size={16} />
-            {t('listenStory')}
+            <bdi>{t('listenStory')}</bdi>
           </button>
         ) : (
           <button type="button" onClick={handleStopStory} style={styles.stopBtn}>
             <Square size={16} />
             <Pause size={16} />
-            Stop
+            <bdi>Stop</bdi>
           </button>
         )}
 
         <button type="button" onClick={handleNextChapter} style={styles.nextChapterBtn}>
           <SkipForward size={16} />
-          Next Scene
+          <bdi>Next</bdi>
         </button>
 
         {onOpenQuiz && (
           <button type="button" onClick={onOpenQuiz} style={styles.quizBtn}>
-            {t('openMissionQuiz')}
+            <bdi>{t('openMissionQuiz')}</bdi>
             <ArrowRight size={16} />
           </button>
         )}
@@ -326,6 +372,18 @@ const styles = {
     color: '#0f172a',
     fontSize: '0.98rem',
     lineHeight: 1.55,
+    fontWeight: 600
+  },
+  tipBar: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    margin: '10px 14px 0',
+    padding: '8px 12px',
+    borderRadius: '12px',
+    background: '#fef3c7',
+    color: '#78350f',
+    fontSize: '0.84rem',
     fontWeight: 600
   },
   chapterBar: {

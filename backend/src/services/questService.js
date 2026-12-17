@@ -15,16 +15,24 @@ function normalizeQuestions(row) {
     return parsed.map((item, idx) => ({
       id: idx,
       question: item.question,
-      options: item.options,
+      options: Array.isArray(item.options) ? item.options : [],
       correct_option_index: Number(item.correct_option_index ?? 0),
       points: Number(item.points ?? Math.round((row.points || 100) / parsed.length))
     }));
   }
+
+  let fallbackOptions = [];
+  try {
+    fallbackOptions = JSON.parse(row.options_json || '[]');
+  } catch {
+    fallbackOptions = [];
+  }
+
   return [
     {
       id: 0,
       question: row.question,
-      options: JSON.parse(row.options_json || '[]'),
+      options: fallbackOptions,
       correct_option_index: Number(row.correct_option_index ?? 0),
       points: Number(row.points || 100)
     }

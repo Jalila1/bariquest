@@ -1,4 +1,4 @@
-﻿import { Compass, Sparkles, Volume2, MapPin, User } from 'lucide-react';
+﻿import { Compass, Sparkles, Volume2, MapPin, User, Utensils } from 'lucide-react';
 import { useLanguage } from '../providers/LanguageProvider';
 
 export default function WelcomeScreen({ onStartExploring, onOpenProfile }) {
@@ -31,25 +31,29 @@ export default function WelcomeScreen({ onStartExploring, onOpenProfile }) {
           <div style={styles.archGroup}>
             <Compass size={34} color="#c2410c" />
             <div>
-              <div style={styles.bannerTitle}>Bari Vecchia • Lungomare • Murat</div>
+              <div style={styles.bannerTitle}>
+                <bdi>{t('bariVecchiaLabel')} • Piazza Mercantile • Lungomare</bdi>
+              </div>
               <div style={styles.bannerSub}>
-                <Volume2 size={14} /> Audio Stories • <MapPin size={14} /> Arrival Quests • Voice Replies
+                <Volume2 size={14} /> <bdi>{t('listenStory')}</bdi> •{' '}
+                <MapPin size={14} /> <bdi>{t('mapTab')}</bdi> •{' '}
+                <Utensils size={14} /> <bdi>Orecchiette & Focaccia</bdi>
               </div>
             </div>
           </div>
         </div>
 
-        <h1 style={styles.title}>{t('welcomeTitle')}</h1>
-        <p style={styles.subtitle}>{t('welcomeSubtitle')}</p>
+        <h1 style={styles.title}><bdi>{t('welcomeTitle')}</bdi></h1>
+        <p style={styles.subtitle}><bdi>{t('welcomeSubtitle')}</bdi></p>
 
         <div style={styles.ctaRow}>
-          <button onClick={onStartExploring} style={styles.primaryBtn}>
+          <button type="button" onClick={onStartExploring} style={styles.primaryBtn}>
             <Compass size={18} />
-            {t('startExploring')}
+            <bdi>{t('startExploring')}</bdi>
           </button>
-          <button onClick={onOpenProfile} style={styles.secondaryBtn}>
+          <button type="button" onClick={onOpenProfile} style={styles.secondaryBtn}>
             <User size={18} />
-            {t('signInOrProfile')}
+            <bdi>{t('signInOrProfile')}</bdi>
           </button>
         </div>
       </div>
@@ -67,7 +71,7 @@ const styles = {
     padding: '20px'
   },
   heroCard: {
-    maxWidth: '620px',
+    maxWidth: '640px',
     width: '100%',
     background: '#ffffff',
     borderRadius: '24px',
@@ -129,7 +133,7 @@ const styles = {
     flexWrap: 'wrap',
     color: '#334155',
     fontSize: '0.85rem',
-    marginTop: '4px',
+    marginTop: '6px',
     fontWeight: 600
   },
   title: { margin: '0 0 10px', fontSize: '1.8rem', color: '#0f172a', lineHeight: 1.2 },

@@ -2,6 +2,17 @@
 
 initDatabase();
 
+// Ensure optional columns exist BEFORE preparing statements
+const poiCols = db.prepare('PRAGMA table_info(pois)').all().map((c) => c.name);
+if (!poiCols.includes('story')) {
+  db.exec("ALTER TABLE pois ADD COLUMN story TEXT NOT NULL DEFAULT ''");
+}
+
+const questCols = db.prepare('PRAGMA table_info(quests)').all().map((c) => c.name);
+if (!questCols.includes('questions_json')) {
+  db.exec("ALTER TABLE quests ADD COLUMN questions_json TEXT NOT NULL DEFAULT '[]'");
+}
+
 const seedTransaction = db.transaction(() => {
   const pois = [
     {
@@ -11,9 +22,9 @@ const seedTransaction = db.transaction(() => {
       story:
         'Imagine bustling 11th-century sailors slipping into Bari’s harbor at dawn with precious relics from Myra. Soon, warm stone arches rose in Bari Vecchia, turning this courtyard into a living meeting point of faith, sea breeze, and old-town stories.',
       category: 'Religious Heritage',
-      latitude: 41.1303,
-      longitude: 16.8703,
-      unlock_radius_meters: 40,
+      latitude: 41.13026,
+      longitude: 16.87028,
+      unlock_radius_meters: 50,
       image_url: ''
     },
     {
@@ -23,9 +34,9 @@ const seedTransaction = db.transaction(() => {
       story:
         'Behind thick limestone walls and a quiet moat, royal banners once waved over the coast. Emperor Frederick II reshaped this fortress into a grand stone stronghold where courtly feasts, guards’ footsteps, and sea winds all left their mark.',
       category: 'Historic Landmark',
-      latitude: 41.1281,
-      longitude: 16.8665,
-      unlock_radius_meters: 45,
+      latitude: 41.12801,
+      longitude: 16.86711,
+      unlock_radius_meters: 50,
       image_url: ''
     },
     {
@@ -35,9 +46,116 @@ const seedTransaction = db.transaction(() => {
       story:
         'Step from sunlit Murat avenues into velvet, gold leaf, and soaring acoustics. For over a century, Bari has gathered here for opera, music, and applause—rising again with pride whenever the curtain lifts.',
       category: 'Cultural Venue',
-      latitude: 41.1214,
-      longitude: 16.8726,
-      unlock_radius_meters: 40,
+      latitude: 41.12348,
+      longitude: 16.87254,
+      unlock_radius_meters: 50,
+      image_url: ''
+    },
+    {
+      name: 'Chiesa Russa (San Nicola)',
+      description:
+        'Orthodox church of Saint Nicholas in Bari built in the early 20th century for pilgrims visiting the saint’s relics.',
+      story:
+        'Surrounded by quiet gardens near the sea, the white-and-gold domes of the Russian Church recall long pilgrimages from Eastern Europe to Bari. Inside, icons and warm candlelight connect centuries of devotion to Saint Nicholas.',
+      category: 'Religious Heritage',
+      latitude: 41.12055,
+      longitude: 16.88562,
+      unlock_radius_meters: 50,
+      image_url: ''
+    },
+    {
+      name: 'Piazza del Ferrarese',
+      description:
+        'Historic waterfront square linking Bari Vecchia and Borgo Murattiano, known for Roman paving stones and lively evenings.',
+      story:
+        'Where ancient Appian Way stones meet the edge of Bari Vecchia, Piazza del Ferrarese has always linked trade, travel, and neighborhood life. By day it frames old arches; by evening it hums with conversation and sea air.',
+      category: 'Historic Square',
+      latitude: 41.12745,
+      longitude: 16.87265,
+      unlock_radius_meters: 50,
+      image_url: ''
+    },
+    {
+      name: 'Lungomare Nazario Sauro',
+      description:
+        'Scenic Adriatic seafront promenade in Bari lined with historic lamps, palazzi, and views toward the old harbor.',
+      story:
+        'Walking along Lungomare Nazario Sauro puts the Adriatic right beside you—waves rolling against stone parapets, historic streetlamps glowing at dusk, and a sweeping view back toward Bari’s coastal skyline.',
+      category: 'Coastal Promenade',
+      latitude: 41.1246,
+      longitude: 16.8768,
+      unlock_radius_meters: 60,
+      image_url: ''
+    },
+   {
+      poiKey: 'Strada delle Orecchiette',
+      title: 'Little Ears of Bari Vecchia',
+      description:
+        'A sweet foodie quiz on what orecchiette are, their classic shape, how they are shaped by hand, and the traditional recipe.',
+      question: 'What does "orecchiette" mean, and what shape gives this Bari pasta its name?',
+      options: ['Little ears (ear-shaped shells)', 'Tiny olive leaves', 'Twisted sea shells'],
+      correct_option_index: 0,
+      points: 150,
+      questions: [
+        {
+          question: 'What does "orecchiette" mean, and what shape gives this Bari pasta its name?',
+          options: ['Little ears (ear-shaped shells)', 'Tiny olive leaves', 'Twisted sea shells'],
+          correct_option_index: 0,
+          points: 30
+        },
+        {
+          question: 'How do Bari Vecchia nonnas give orecchiette their signature hollow cup and rough texture?',
+          options: [
+            'Dragging a dough piece with a knife/thumb on a wooden board and flipping it',
+            'Extruding dough through a metal star die',
+            'Rolling it flat and cutting square ravioli'
+          ],
+          correct_option_index: 0,
+          points: 40
+        },
+        {
+          question: 'Which simple ingredients make up traditional handmade orecchiette dough?',
+          options: [
+            'Remilled durum wheat semolina (semola rimacinata), water, and a pinch of salt',
+            'All-purpose flour, butter, eggs, and baking powder',
+            'Rice flour, yeast, milk, and sugar'
+          ],
+          correct_option_index: 0,
+          points: 40
+        },
+        {
+          question: 'What is the most iconic traditional Bari dish made with orecchiette?',
+          options: [
+            'Orecchiette alle cime di rapa (with turnip tops, garlic, chili & olive oil)',
+            'Orecchiette alla carbonara with guanciale and egg yolk',
+            'Orecchiette al pesto genovese with pine nuts'
+          ],
+          correct_option_index: 0,
+          points: 40
+        }
+      ]
+    },{
+      name: 'Cattedrale di San Sabino',
+      description:
+        'Romanesque cathedral in the heart of Bari Vecchia showcasing warm stone arches and serene Apulian craftsmanship.',
+      story:
+        'Tucked among Bari Vecchia’s narrow lanes, Cattedrale di San Sabino pairs quiet Romanesque stone geometry with centuries of local history—a peaceful pause between bustling alleys and seaside squares.',
+      category: 'Religious Heritage',
+      latitude: 41.12905,
+      longitude: 16.86842,
+      unlock_radius_meters: 45,
+      image_url: ''
+    },
+    {
+      name: 'Pane e Pomodoro Beach',
+      description:
+        'Beloved sandy city beach in Bari—named "Bread and Tomato"—great for cooling off by the Adriatic.',
+      story:
+        'Locals call it "Bread and Tomato" beach—a nod to simple, sunny Bari picnic lunches by the water. Just a short trip from the center, it is a breezy spot to unwind after exploring historic streets.',
+      category: 'Coastal Spot',
+      latitude: 41.11836,
+      longitude: 16.89188,
+      unlock_radius_meters: 70,
       image_url: ''
     }
   ];
@@ -52,11 +170,6 @@ const seedTransaction = db.transaction(() => {
     SET description = ?, story = ?, category = ?, latitude = ?, longitude = ?, unlock_radius_meters = ?
     WHERE id = ?
   `);
-
-  const poiCols = db.prepare('PRAGMA table_info(pois)').all().map((c) => c.name);
-  if (!poiCols.includes('story')) {
-    db.exec("ALTER TABLE pois ADD COLUMN story TEXT NOT NULL DEFAULT ''");
-  }
 
   const poiIds = {};
   for (const poi of pois) {
@@ -85,11 +198,6 @@ const seedTransaction = db.transaction(() => {
       );
       poiIds[poi.name] = res.lastInsertRowid;
     }
-  }
-
-  const questCols = db.prepare('PRAGMA table_info(quests)').all().map((c) => c.name);
-  if (!questCols.includes('questions_json')) {
-    db.exec("ALTER TABLE quests ADD COLUMN questions_json TEXT NOT NULL DEFAULT '[]'");
   }
 
   const quests = [
@@ -159,6 +267,195 @@ const seedTransaction = db.transaction(() => {
           options: ['A grand opera and performing arts theatre', 'A lighthouse', 'An ancient aqueduct'],
           correct_option_index: 0,
           points: 60
+        }
+      ]
+    },
+    {
+      poiKey: 'Chiesa Russa (San Nicola)',
+      title: 'Pilgrims at Chiesa Russa',
+      description: 'Explore the history and domes of Bari’s Russian Orthodox Church.',
+      question: 'Why was Chiesa Russa built in Bari in the early 20th century?',
+      options: [
+        'To serve pilgrims honoring Saint Nicholas',
+        'As a naval observatory',
+        'As a Roman amphitheatre'
+      ],
+      correct_option_index: 0,
+      points: 120,
+      questions: [
+        {
+          question: 'Why was Chiesa Russa built in Bari in the early 20th century?',
+          options: [
+            'To serve pilgrims honoring Saint Nicholas',
+            'As a naval observatory',
+            'As a Roman amphitheatre'
+          ],
+          correct_option_index: 0,
+          points: 60
+        },
+        {
+          question: 'Which religious tradition is represented by Chiesa Russa?',
+          options: ['Russian Orthodox Christianity', 'Byzantine Zoroastrianism', 'Nordic Paganism'],
+          correct_option_index: 0,
+          points: 60
+        }
+      ]
+    },
+    {
+      poiKey: 'Piazza del Ferrarese',
+      title: 'Crossroads of Old and New Bari',
+      description: 'Test your knowledge of Piazza del Ferrarese on the edge of Bari Vecchia.',
+      question: 'What does Piazza del Ferrarese connect in Bari?',
+      options: [
+        'Bari Vecchia and the Murat district',
+        'Two mountain passes',
+        'A subway tunnel to Rome'
+      ],
+      correct_option_index: 0,
+      points: 100,
+      questions: [
+        {
+          question: 'What does Piazza del Ferrarese connect in Bari?',
+          options: [
+            'Bari Vecchia and the Murat district',
+            'Two mountain passes',
+            'A subway tunnel to Rome'
+          ],
+          correct_option_index: 0,
+          points: 50
+        },
+        {
+          question: 'What historic road remains are visible near Piazza del Ferrarese?',
+          options: ['Ancient Roman paving stones', 'A wooden canal lock', 'A medieval windmill'],
+          correct_option_index: 0,
+          points: 50
+        }
+      ]
+    },
+    {
+      poiKey: 'Lungomare Nazario Sauro',
+      title: 'Along the Adriatic Shore',
+      description: 'Discover Bari’s coastal promenade along the Adriatic Sea.',
+      question: 'Which sea borders Lungomare Nazario Sauro in Bari?',
+      options: ['The Adriatic Sea', 'The Black Sea', 'The Caspian Sea'],
+      correct_option_index: 0,
+      points: 100,
+      questions: [
+        {
+          question: 'Which sea borders Lungomare Nazario Sauro in Bari?',
+          options: ['The Adriatic Sea', 'The Black Sea', 'The Caspian Sea'],
+          correct_option_index: 0,
+          points: 50
+        },
+        {
+          question: 'What makes Lungomare Nazario Sauro a popular walk in Bari?',
+          options: [
+            'Seafront views, historic lamps, and coastal breezes',
+            'Alpine ski slopes',
+            'Desert sand dunes'
+          ],
+          correct_option_index: 0,
+          points: 50
+        }
+      ]
+    },
+    {
+      poiKey: 'Strada delle Orecchiette',
+      title: 'Handmade Pasta in Bari Vecchia',
+      description: 'Test your Bari foodie instincts along Strada delle Orecchiette.',
+      question: 'What shape gives orecchiette pasta its name in Bari?',
+      options: ['Little ears', 'Tiny stars', 'Braided ropes'],
+      correct_option_index: 0,
+      points: 100,
+      questions: [
+        {
+          question: 'What shape gives orecchiette pasta its name in Bari?',
+          options: ['Little ears', 'Tiny stars', 'Braided ropes'],
+          correct_option_index: 0,
+          points: 50
+        },
+        {
+          question: 'Which classic Apulian dish pairs orecchiette with greens, or what street snack is Bari famous for?',
+          options: [
+            'Orecchiette alle cime di rapa & Focaccia Barese',
+            'Fondue & pretzels',
+            'Sushi & miso ramen'
+          ],
+          correct_option_index: 0,
+          points: 50
+        }
+      ]
+    },
+    {
+      poiKey: 'Piazza Mercantile',
+      title: 'Sunset & Stories in Piazza Mercantile',
+      description: 'Answer multiple questions about Piazza Mercantile in Bari Vecchia.',
+      question: 'What historic monument stands out in Piazza Mercantile?',
+      options: ['The Column of Justice', 'A suspension bridge', 'An ice rink'],
+      correct_option_index: 0,
+      points: 100,
+      questions: [
+        {
+          question: 'What historic monument stands out in Piazza Mercantile?',
+          options: ['The Column of Justice', 'A suspension bridge', 'An ice rink'],
+          correct_option_index: 0,
+          points: 50
+        },
+        {
+          question: 'What local ritual is Piazza Mercantile especially popular for in the evening?',
+          options: ['Enjoying an aperitivo and strolling Bari Vecchia', 'Skiing', 'Ice fishing'],
+          correct_option_index: 0,
+          points: 50
+        }
+      ]
+    },
+    {
+      poiKey: 'Cattedrale di San Sabino',
+      title: 'San Sabino’s Stone Sanctuary',
+      description: 'Explore Cattedrale di San Sabino in Bari Vecchia.',
+      question: 'Where is Cattedrale di San Sabino located?',
+      options: ['In Bari Vecchia', 'On a snowy glacier', 'Inside a train station'],
+      correct_option_index: 0,
+      points: 100,
+      questions: [
+        {
+          question: 'Where is Cattedrale di San Sabino located?',
+          options: ['In Bari Vecchia', 'On a snowy glacier', 'Inside a train station'],
+          correct_option_index: 0,
+          points: 50
+        },
+        {
+          question: 'Which architectural tradition is Cattedrale di San Sabino known for?',
+          options: ['Romanesque stone architecture', 'Modern glass skyscrapers', 'Art Deco towers'],
+          correct_option_index: 0,
+          points: 50
+        }
+      ]
+    },
+    {
+      poiKey: 'Pane e Pomodoro Beach',
+      title: 'Bari’s "Bread and Tomato" Shore',
+      description: 'Wrap up your tour with a quiz on Pane e Pomodoro Beach.',
+      question: 'What does "Pane e Pomodoro" translate to in English?',
+      options: ['Bread and Tomato', 'Salt and Pepper', 'Sun and Snow'],
+      correct_option_index: 0,
+      points: 100,
+      questions: [
+        {
+          question: 'What does "Pane e Pomodoro" translate to in English?',
+          options: ['Bread and Tomato', 'Salt and Pepper', 'Sun and Snow'],
+          correct_option_index: 0,
+          points: 50
+        },
+        {
+          question: 'What can visitors do at Pane e Pomodoro Beach?',
+          options: [
+            'Relax by the Adriatic coast after sightseeing',
+            'Board a mountain chairlift',
+            'Visit a desert oasis'
+          ],
+          correct_option_index: 0,
+          points: 50
         }
       ]
     }
@@ -296,4 +593,4 @@ const seedTransaction = db.transaction(() => {
 });
 
 seedTransaction();
-console.log('Seeded multi-question quests and stories successfully.');
+console.log('Seeded Bari stops and multi-question quests successfully.');
