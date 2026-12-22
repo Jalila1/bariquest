@@ -28,52 +28,68 @@ export default function UserProfile() {
 
   if (!user) {
     return (
-      <form onSubmit={handleAuth} style={styles.card}>
-        <h2>{isRegister ? t('register') : t('login')}</h2>
-        {!isOnline && <div style={styles.infoBanner}>{t('offlineBanner')}</div>}
-        {error && <div style={styles.error}>{error}</div>}
-        {isRegister && (
+      <div className="bq-login-card">
+        <div className="bq-login-photo">
+          <img
+            src="/bariquest-logo.png"
+            alt="BariQuest"
+            className="bq-logo"
+          />
+          <div>
+            <h2 style={styles.photoTitle}>{t('welcomeTitle') || 'BariQuest'}</h2>
+            <p style={styles.photoSubtitle}>
+              {t('welcomeSubtitle') || 'Basilica trails, lungomare views, and local bites.'}
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleAuth} className="bq-login-form-wrap">
+          <h2 style={styles.formHeading}>{isRegister ? t('register') : t('login')}</h2>
+          {!isOnline && <div style={styles.infoBanner}>{t('offlineBanner')}</div>}
+          {error && <div style={styles.error}>{error}</div>}
+          {isRegister && (
+            <input
+              placeholder="Username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+              style={styles.input}
+            />
+          )}
           <input
-            placeholder="Username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
             style={styles.input}
           />
-        )}
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          style={styles.input}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          style={styles.input}
-        />
-        <button type="submit" style={styles.primaryBtn}>
-          {isRegister ? t('register') : t('login')}
-        </button>
-        <p style={styles.hint}>{t('loginRequiredForSync')}</p>
-        {offlinePoints > 0 && (
-          <div style={styles.pointsBox}>
-            <strong>{offlinePoints}</strong> {t('points')} ({t('offlineStatus')})
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={() => setIsRegister(!isRegister)}
-          style={styles.linkBtn}
-        >
-          {isRegister ? t('login') : t('register')}
-        </button>
-      </form>
+          <input
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            style={styles.input}
+          />
+          <button type="submit" style={styles.primaryBtn}>
+            {isRegister ? t('register') : t('login')}
+          </button>
+          <p style={styles.hint}>{t('loginRequiredForSync')}</p>
+          {offlinePoints > 0 && (
+            <div style={styles.pointsBox}>
+              <strong>{offlinePoints}</strong> {t('points')} ({t('offlineStatus')})
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setIsRegister(!isRegister)}
+            style={styles.linkBtn}
+          >
+            {isRegister ? t('login') : t('register')}
+          </button>
+        </form>
+      </div>
     );
   }
 
@@ -126,15 +142,54 @@ export default function UserProfile() {
 }
 
 const styles = {
-  card: { background: '#fff', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '20px', maxWidth: '520px' },
-  input: { display: 'block', width: '100%', padding: '10px', marginBottom: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', boxSizing: 'border-box' },
-  primaryBtn: { width: '100%', padding: '10px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' },
-  linkBtn: { marginTop: '10px', background: 'none', border: 'none', color: '#0284c7', cursor: 'pointer' },
-  logoutBtn: { background: '#f1f5f9', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer' },
-  error: { background: '#fee2e2', color: '#991b1b', padding: '8px', borderRadius: '8px', marginBottom: '10px' },
-  infoBanner: { background: '#fef3c7', color: '#92400e', padding: '8px 10px', borderRadius: '8px', marginBottom: '10px', fontSize: '0.9rem' },
-  hint: { fontSize: '0.82rem', color: '#64748b', marginTop: '8px', marginBottom: 0 },
-  pointsBox: { margin: '14px 0', padding: '12px', background: '#e0f2fe', borderRadius: '8px', fontSize: '1.1rem', color: '#0369a1' },
+  card: {
+    background: 'rgba(255, 255, 255, 0.96)',
+    border: '1px solid #fed7aa',
+    borderRadius: '20px',
+    padding: '24px',
+    maxWidth: '580px',
+    margin: '0 auto',
+    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.06)'
+  },
+  photoTitle: { margin: '0 0 8px', fontSize: '1.5rem', color: '#ffffff' },
+  photoSubtitle: { margin: 0, fontSize: '0.92rem', color: 'rgba(255, 255, 255, 0.9)', lineHeight: 1.5 },
+  formHeading: { margin: '0 0 16px', fontSize: '1.5rem', color: '#0f172a' },
+  input: {
+    display: 'block',
+    width: '100%',
+    padding: '12px 14px',
+    marginBottom: '12px',
+    borderRadius: '12px',
+    border: '1px solid #cbd5e1',
+    boxSizing: 'border-box',
+    fontSize: '0.95rem'
+  },
+  primaryBtn: {
+    width: '100%',
+    padding: '12px',
+    background: '#ea580c',
+    color: '#fff',
+    border: 'none',
+    borderRadius: '12px',
+    fontWeight: 700,
+    fontSize: '1rem',
+    cursor: 'pointer'
+  },
+  linkBtn: {
+    marginTop: '12px',
+    background: 'none',
+    border: 'none',
+    color: '#0284c7',
+    fontWeight: 600,
+    cursor: 'pointer',
+    alignSelf: 'flex-start',
+    padding: 0
+  },
+  logoutBtn: { background: '#f1f5f9', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 },
+  error: { background: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: '8px', marginBottom: '12px' },
+  infoBanner: { background: '#fef3c7', color: '#92400e', padding: '8px 12px', borderRadius: '8px', marginBottom: '12px', fontSize: '0.9rem' },
+  hint: { fontSize: '0.82rem', color: '#64748b', marginTop: '10px', marginBottom: 0 },
+  pointsBox: { margin: '14px 0', padding: '12px', background: '#e0f2fe', borderRadius: '10px', fontSize: '1.1rem', color: '#0369a1' },
   grid: { display: 'flex', flexDirection: 'column', gap: '8px' },
-  badgeCard: { display: 'flex', gap: '10px', alignItems: 'center', padding: '10px', border: '1px solid #e2e8f0', borderRadius: '8px' }
+  badgeCard: { display: 'flex', gap: '10px', alignItems: 'center', padding: '10px', border: '1px solid #e2e8f0', borderRadius: '10px' }
 };

@@ -10,6 +10,7 @@ import UserProfile from './components/UserProfile';
 import { useGeolocation, haversineMeters } from './hooks/useGeolocation';
 import { useVoiceGuide } from './hooks/useVoiceGuide';
 import { useLanguage } from './providers/LanguageProvider';
+import { playArrival, playWin, playWrong } from './utils/sfx';
 
 const API_BASE = 'http://localhost:5000/api';
 
@@ -27,8 +28,20 @@ export default function App() {
   const [selectedPoi, setSelectedPoi] = useState(null);
   const [activeQuiz, setActiveQuiz] = useState(null);
   const [justArrivedPoiId, setJustArrivedPoiId] = useState(null);
+  const [arrivalToast, setArrivalToast] = useState('');
+  const [sfxMuted, setSfxMuted] = useState(
+    () => localStorage.getItem('bq_sfx_muted') === '1'
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const toggleMute = () => {
+    setSfxMuted((prev) => {
+      const next = !prev;
+      localStorage.setItem('bq_sfx_muted', next ? '1' : '0');
+      return next;
+    });
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -61,6 +74,16 @@ export default function App() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!justArrivedPoiId) return;
+    const poi = pois.find((p) => p.id === justArrivedPoiId);
+    if (!poi) return;
+    setArrivalToast(poi.name);
+    if (!sfxMuted) playArrival();
+    const timer = setTimeout(() => setArrivalToast(''), 4000);
+    return () => clearTimeout(timer);
+  }, [justArrivedPoiId, pois, sfxMuted]);
 
   const handleEnterPoi = useCallback(
     (poi) => {
@@ -123,6 +146,11 @@ export default function App() {
     async ({ quest, earnedPoints, passed, correctCount, totalQuestions }) => {
       if (!quest) return null;
 
+      if (!sfxMuted) {
+        if (passed) playWin();
+        else playWrong();
+      }
+
       setProgress((prev) => {
         const existingIdx = prev.findIndex((p) => p.quest_id === quest.id);
         const entry = {
@@ -149,12 +177,44 @@ export default function App() {
               : `You got 0/${totalQuestions} right — try again!`
       };
     },
-    []
+    [sfxMuted]
   );
 
   const completedQuestIds = new Set(
     progress.filter((p) => p.status === 'completed').map((p) => p.quest_id)
   );
+
+  const totalPoints = progress.reduce(
+    (sum, p) => sum + (p.status === 'completed' ? Number(p.points_earned || 0) : 0),
+    0
+  );
+  const completedCount = completedQuestIds.size;
+  const totalQuests = quests.length;
+  const xpPct = totalQuests > 0 ? Math.round((completedCount / totalQuests) * 100) : 0;
+
+  const rank =
+    totalPoints >= 600
+      ? 'Custode di San Nicola'
+      : totalPoints >= 300
+        ? 'Bari Chronicler'
+        : totalPoints >= 100
+          ? 'Vicolo Scout'
+          : 'Visitor';
+
+  const nearestPoi =
+    position && pois.length > 0
+      ? pois
+          .map((p) => ({
+            ...p,
+            dist: haversineMeters(
+              position.latitude,
+              position.longitude,
+              p.latitude,
+              p.longitude
+            )
+          }))
+          .sort((a, b) => a.dist - b.dist)[0]
+      : null;
 
   const selectedQuest = selectedPoi
     ? quests.find((q) => q.poi_id === selectedPoi.id) || null
@@ -177,7 +237,7 @@ export default function App() {
 
   return (
     <div className="bq-shell">
-      <Header />
+      <Header onGoWelcome={() => setShowWelcome(true)} />
       <Navigation activeTab={activeTab} setActiveTab={setActiveTab} />
 
       <main className="bq-main">
@@ -193,6 +253,51 @@ export default function App() {
             }}
           >
             {error}
+          </div>
+        )}
+
+        <div className="bq-hud">
+          <div className="bq-hud-rank">
+            <span className="bq-hud-badge">{rank}</span>
+            <span>{totalPoints} XP</span>
+          </div>
+
+          <div className="bq-xp-wrap">
+            <div className="bq-xp-label">
+              <span>Campaign Progress</span>
+              <span>
+                {completedCount}/{totalQuests} Stamps ({xpPct}%)
+              </span>
+            </div>
+            <div className="bq-xp-track">
+              <div className="bq-xp-fill" style={{ width: `${xpPct}%` }} />
+            </div>
+          </div>
+
+          <div className="bq-hud-stats">
+            {nearestPoi && (
+              <span>
+                Nearest: <bdi>{nearestPoi.name}</bdi> ({Math.round(nearestPoi.dist)}m)
+              </span>
+            )}
+            <button type="button" className="bq-sfx-btn" onClick={toggleMute}>
+              {sfxMuted ? 'SFX Off' : 'SFX On'}
+            </button>
+          </div>
+        </div>
+
+        {arrivalToast && (
+          <div className="bq-arrival-toast">
+            <span>
+              Signal locked: <strong><bdi>{arrivalToast}</bdi></strong> — Quest ready!
+            </span>
+            <button
+              type="button"
+              className="bq-sfx-btn"
+              onClick={() => setArrivalToast('')}
+            >
+              OK
+            </button>
           </div>
         )}
 
@@ -212,16 +317,14 @@ export default function App() {
               onOpenQuiz={handleOpenQuiz}
             />
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
-                gap: '10px',
-                marginTop: '14px'
-              }}
-            >
+            <div className="bq-node-grid">
               {pois.map((poi) => {
                 const isSelected = selectedPoi?.id === poi.id;
+                const isArrived = justArrivedPoiId === poi.id;
+                const poiQuests = quests.filter((q) => q.poi_id === poi.id);
+                const isStamped =
+                  poiQuests.length > 0 &&
+                  poiQuests.every((q) => completedQuestIds.has(q.id));
                 const distMeters = position
                   ? Math.round(
                       haversineMeters(
@@ -241,24 +344,31 @@ export default function App() {
                       setSelectedPoi(poi);
                       setJustArrivedPoiId(null);
                     }}
-                    style={{
-                      textAlign: 'left',
-                      padding: '10px 12px',
-                      borderRadius: '14px',
-                      border: isSelected ? '2px solid #ea580c' : '1px solid #fed7aa',
-                      background: isSelected ? '#fff7ed' : '#ffffff',
-                      cursor: 'pointer',
-                      boxShadow: isSelected ? '0 4px 12px rgba(234, 88, 12, 0.14)' : 'none'
-                    }}
+                    className={`bq-node-card ${isSelected ? 'is-active' : ''} ${
+                      isStamped ? 'is-stamped' : ''
+                    } ${isArrived ? 'is-arrived' : ''}`}
                   >
-                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a' }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a' }}>
                       <bdi>{poi.name}</bdi>
                     </div>
                     {distMeters !== null && (
                       <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
-                        {distMeters} m
+                        {distMeters} m away
                       </div>
                     )}
+                    <span
+                      className={`bq-node-tag ${
+                        isStamped ? 'stamped' : isSelected ? 'active' : ''
+                      }`}
+                    >
+                      {isStamped
+                        ? 'STAMPED'
+                        : isArrived
+                          ? 'SIGNAL LOCKED'
+                          : isSelected
+                            ? 'ACTIVE'
+                            : 'EXPLORE'}
+                    </span>
                   </button>
                 );
               })}
@@ -286,41 +396,56 @@ export default function App() {
         )}
 
         {activeTab === 'missions' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div>
+            <div className="bq-mission-header">
+              <div>
+                <strong style={{ fontSize: '1.05rem', color: '#0f172a' }}>
+                  Bari Campaign Board
+                </strong>
+                <div style={{ fontSize: '0.85rem', color: '#475569' }}>
+                  {completedCount} of {totalQuests} missions stamped
+                </div>
+              </div>
+              <span className="bq-xp-pill">{totalPoints} Total XP</span>
+            </div>
+
             {quests.map((quest) => {
               const poi = pois.find((p) => p.id === quest.poi_id);
               const done = completedQuestIds.has(quest.id);
               return (
-                <div key={quest.id} className="bq-card" style={{ padding: '16px 18px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-                    <div>
-                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#c2410c' }}>
-                        {poi?.name || t('questPlaceTag')} • +{quest.points} pts
-                      </div>
-                      <h3 style={{ margin: '4px 0 6px', fontSize: '1.1rem' }}>
-                        <bdi>{quest.title}</bdi>
-                      </h3>
-                      <p style={{ margin: 0, color: '#475569', fontSize: '0.9rem' }}>
-                        <bdi>{quest.description}</bdi>
-                      </p>
+                <div
+                  key={quest.id}
+                  className={`bq-mission-row ${done ? 'is-done bq-stamp-pop' : ''}`}
+                >
+                  <div style={{ flex: '1 1 260px' }}>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span className="bq-xp-pill">+{quest.points} XP</span>
+                      <span className={`bq-node-tag ${done ? 'stamped' : 'active'}`}>
+                        {done ? 'STAMPED • Replay for Mastery' : 'AVAILABLE'}
+                      </span>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#c2410c' }}>
+                        {poi?.name || t('questPlaceTag')}
+                      </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenQuiz(quest, poi)}
-                      style={{
-                        alignSelf: 'center',
-                        background: done ? '#16a34a' : '#0284c7',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: '12px',
-                        padding: '10px 14px',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {done ? 'Replay Quiz' : t('openMissionQuiz') || 'Start Quiz'}
-                    </button>
+                    <h3 style={{ margin: '6px 0 4px', fontSize: '1.08rem', color: '#0f172a' }}>
+                      <bdi>{quest.title}</bdi>
+                    </h3>
+                    <p style={{ margin: 0, color: '#475569', fontSize: '0.9rem' }}>
+                      <bdi>{quest.description}</bdi>
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    className="bq-btn-game"
+                    onClick={() => handleOpenQuiz(quest, poi)}
+                    style={{
+                      background: done ? '#16a34a' : '#ea580c',
+                      color: '#fff',
+                      padding: '10px 16px'
+                    }}
+                  >
+                    {done ? 'Replay Quiz' : t('openMissionQuiz') || 'Start Quiz'}
+                  </button>
                 </div>
               );
             })}

@@ -37,7 +37,7 @@ export default function WelcomeScreen({ onStartExploring, onOpenProfile }) {
               <div style={styles.bannerSub}>
                 <Volume2 size={14} /> <bdi>{t('listenStory')}</bdi> •{' '}
                 <MapPin size={14} /> <bdi>{t('mapTab')}</bdi> •{' '}
-                <Utensils size={14} /> <bdi>Orecchiette & Focaccia</bdi>
+                <Utensils size={14} /> <bdi>Orecchiette &amp; Focaccia</bdi>
               </div>
             </div>
           </div>
