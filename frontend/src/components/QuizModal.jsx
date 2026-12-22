@@ -86,9 +86,38 @@ function getOrecchietteNonnaNote(questionText, isPastaQuest) {
   return null;
 }
 
+function shuffleQuestionOptions(questions) {
+  return questions.map((q, qIdx) => {
+    const rawOptions = Array.isArray(q.options) ? q.options : [];
+    const correctOrigIdx = Number(q.correct_option_index ?? 0);
+    const indexed = rawOptions.map((label, origIdx) => ({
+      label,
+      origIdx,
+      isCorrect: origIdx === correctOrigIdx
+    }));
+
+    for (let i = indexed.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+    }
+
+    const shuffledCorrectIndex = indexed.findIndex((item) => item.isCorrect);
+
+    return {
+      ...q,
+      id: q.id ?? qIdx,
+      options: indexed.map((item) => item.label),
+      optionOrigIndices: indexed.map((item) => item.origIdx),
+      correct_option_index: shuffledCorrectIndex >= 0 ? shuffledCorrectIndex : 0
+    };
+  });
+}
+
 export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
   const { t } = useLanguage();
-  const questions = normalizeQuestions(quest);
+  const rawQuestions = normalizeQuestions(quest);
+  const [shuffleNonce, setShuffleNonce] = useState(0);
+  const [questions, setQuestions] = useState(() => shuffleQuestionOptions(rawQuestions));
   const isPastaQuest =
     (poi?.name || '').toLowerCase().includes('orecchiette') ||
     (quest?.title || '').toLowerCase().includes('orecchiette') ||
@@ -102,13 +131,14 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    setQuestions(shuffleQuestionOptions(normalizeQuestions(quest)));
     setCurrentIndex(0);
     setAnswers({});
     setShowHint(false);
     setSubmitting(false);
     setFinalResult(null);
     setError('');
-  }, [quest?.id]);
+  }, [quest?.id, shuffleNonce]);
 
   if (!quest || questions.length === 0) return null;
 
@@ -138,7 +168,16 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
   };
 
   const handleFinishQuiz = async () => {
+    if (finalResult) {
+      onClose?.();
+      return;
+    }
+
     if (!allAnswered) {
+      const missingIdx = questions.findIndex((_, idx) => answers[idx] === undefined);
+      if (missingIdx !== -1) {
+        setCurrentIndex(missingIdx);
+      }
       setError(t('selectAnswerFirst') || 'Please answer every question before finishing.');
       return;
     }
@@ -146,18 +185,19 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
     setSubmitting(true);
     setError('');
 
+    const totalPoints =
+      questions.reduce((sum, q) => sum + Number(q.points ?? 0), 0) ||
+      Number(quest?.points ?? 100);
+    const correctCount = questions.reduce((acc, q, idx) => {
+      return acc + (Number(answers[idx]) === Number(q.correct_option_index) ? 1 : 0);
+    }, 0);
+    const earnedPoints =
+      correctCount === totalQuestions
+        ? totalPoints
+        : Math.round((correctCount / totalQuestions) * totalPoints);
+    const passed = correctCount > 0;
+
     try {
-      const correctCount = questions.reduce((acc, q, idx) => {
-        return acc + (Number(answers[idx]) === Number(q.correct_option_index) ? 1 : 0);
-      }, 0);
-
-      const totalPoints = Number(quest.points || 100);
-      const earnedPoints =
-        correctCount === totalQuestions
-          ? totalPoints
-          : Math.round((correctCount / totalQuestions) * totalPoints);
-
-      const passed = correctCount > 0;
       const response = await onComplete?.({
         quest,
         poi,
@@ -169,23 +209,30 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
         passed
       });
 
+      const resolvedMessage =
+        response?.message ||
+        (correctCount === totalQuestions
+          ? `Perfect score! ${correctCount}/${totalQuestions} correct.`
+          : passed
+            ? `You answered ${correctCount} of ${totalQuestions} correctly.`
+            : `You answered 0 of ${totalQuestions} correctly — review and try again!`);
+
+      setFinalResult({
+        correct: response?.correct ?? passed,
+        correctCount,
+        totalQuestions,
+        points_earned: response?.points_earned ?? (passed ? earnedPoints : 0),
+        message: resolvedMessage
+      });
+    } catch (err) {
+      console.error('Quiz completion error:', err);
       setFinalResult({
         correct: passed,
         correctCount,
         totalQuestions,
-        points_earned: response?.points_earned ?? (passed ? earnedPoints : 0),
-        message:
-          response?.message ||
-          (correctCount === totalQuestions
-            ? isPastaQuest
-              ? `Bravissimo! You mastered every orecchiette detail (${correctCount}/${totalQuestions})!`
-              : `Perfect score! All ${totalQuestions} answers are correct.`
-            : passed
-              ? `You answered ${correctCount} of ${totalQuestions} questions right!`
-              : `You answered 0 of ${totalQuestions} correctly — review and try again!`)
+        points_earned: passed ? earnedPoints : 0,
+        message: err?.message || 'Saved locally.'
       });
-    } catch (err) {
-      setError(err?.message || 'Could not submit quiz.');
     } finally {
       setSubmitting(false);
     }
@@ -456,7 +503,7 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
                   opacity: submitting ? 0.7 : 1
                 }}
               >
-                {submitting ? 'Saving...' : 'Finish'}
+                {submitting ? 'Saving...' : finalResult ? 'Done' : 'Finish'}
               </button>
             )}
           </div>
