@@ -10,12 +10,30 @@ import UserProfile from './components/UserProfile';
 import { useGeolocation, haversineMeters } from './hooks/useGeolocation';
 import { useVoiceGuide } from './hooks/useVoiceGuide';
 import { useLanguage } from './providers/LanguageProvider';
+import { useAuth } from './providers/AuthProvider';
 import { playArrival, playWin, playWrong } from './utils/sfx';
 
 const API_BASE = 'http://localhost:5000/api';
 
+function getQuestQuestionCount(quest) {
+  if (!quest) return 0;
+  if (Array.isArray(quest.questions) && quest.questions.length > 0) {
+    return quest.questions.length;
+  }
+  if (typeof quest.questions_json === 'string' && quest.questions_json.trim()) {
+    try {
+      const parsed = JSON.parse(quest.questions_json);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.length;
+    } catch {
+      // Fall back below
+    }
+  }
+  return 1;
+}
+
 export default function App() {
   const { lang, t } = useLanguage();
+  const { user: authUser, progress: authProgress, refreshProfile } = useAuth();
   const voice = useVoiceGuide(lang);
 
   const [showWelcome, setShowWelcome] = useState(true);
@@ -64,7 +82,7 @@ export default function App() {
           return poisData.find((p) => p.id === prev.id) || poisData[0];
         });
       }
-    } catch (err) {
+    } catch {
       setError('Could not load BariQuest data. Make sure the backend is running on http://localhost:5000.');
     } finally {
       setLoading(false);
@@ -74,6 +92,12 @@ export default function App() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (Array.isArray(authProgress) && authProgress.length > 0) {
+      setProgress(authProgress);
+    }
+  }, [authProgress]);
 
   useEffect(() => {
     if (!justArrivedPoiId) return;
@@ -90,12 +114,8 @@ export default function App() {
       if (!poi) return;
       setSelectedPoi(poi);
       setJustArrivedPoiId(poi.id);
-      const linkedQuest = quests.find((q) => q.poi_id === poi.id);
-      if (linkedQuest) {
-        setActiveQuiz(linkedQuest);
-      }
     },
-    [quests]
+    []
   );
 
   const { position, simulateMoveTo } = useGeolocation(pois, handleEnterPoi);
@@ -127,6 +147,12 @@ export default function App() {
     if (quest) setActiveQuiz(quest);
   }, []);
 
+  const handleCloseQuiz = useCallback(() => {
+    setActiveQuiz(null);
+    setJustArrivedPoiId(null);
+    setArrivalToast('');
+  }, []);
+
   const handleSimulateArrival = useCallback(
     (poi) => {
       if (!poi) return;
@@ -143,7 +169,14 @@ export default function App() {
   );
 
   const handleQuizComplete = useCallback(
-    async ({ quest, earnedPoints, passed, correctCount, totalQuestions }) => {
+    async ({
+      quest,
+      earnedPoints,
+      totalPoints: backendTotalPoints,
+      passed,
+      correctCount,
+      totalQuestions
+    }) => {
       if (!quest) return null;
 
       if (!sfxMuted) {
@@ -151,12 +184,18 @@ export default function App() {
         else playWrong();
       }
 
+      const qTotal = Math.max(1, Number(totalQuestions || getQuestQuestionCount(quest) || 1));
+      const qDone = Math.max(0, Number(correctCount || 0));
+      const isFullMastery = qDone >= qTotal;
+
       setProgress((prev) => {
         const existingIdx = prev.findIndex((p) => p.quest_id === quest.id);
         const entry = {
           quest_id: quest.id,
-          status: passed ? 'completed' : 'attempted',
-          points_earned: passed ? earnedPoints : 0
+          status: isFullMastery ? 'completed' : 'in_progress',
+          answered_count: qDone,
+          total_questions: qTotal,
+          points_earned: earnedPoints ?? 0
         };
         if (existingIdx >= 0) {
           const updated = [...prev];
@@ -166,28 +205,60 @@ export default function App() {
         return [...prev, entry];
       });
 
+      if (typeof backendTotalPoints === 'number') {
+        setUser((prev) =>
+          prev ? { ...prev, total_points: backendTotalPoints } : prev
+        );
+      }
+
+      await refreshProfile?.();
+
       return {
         correct: passed,
-        points_earned: passed ? earnedPoints : 0,
-        message:
-          correctCount === totalQuestions
-            ? `Bravissimo! ${correctCount}/${totalQuestions} correct!`
-            : passed
-              ? `Great job! You got ${correctCount}/${totalQuestions} right!`
-              : `You got 0/${totalQuestions} right — try again!`
+        points_earned: earnedPoints ?? 0,
+        totalPoints: backendTotalPoints,
+        message: isFullMastery
+          ? `Bravissimo! ${qDone}/${qTotal} correct!`
+          : `Saved ${qDone}/${qTotal} (${Math.round((qDone / qTotal) * 100)}%).`
       };
     },
-    [sfxMuted]
+    [sfxMuted, refreshProfile]
+  );
+
+  const getQuestPct = useCallback(
+    (quest) => {
+      if (!quest) return 0;
+      const totalQ = Math.max(1, getQuestQuestionCount(quest));
+      const row = progress.find((p) => p.quest_id === quest.id);
+      if (!row) return 0;
+
+      if (typeof row.answered_count === 'number') {
+        const denom = Math.max(1, Number(row.total_questions || totalQ));
+        return Math.min(100, Math.round((Number(row.answered_count) / denom) * 100));
+      }
+      if (Array.isArray(row.completed_questions)) {
+        return Math.min(100, Math.round((row.completed_questions.length / totalQ) * 100));
+      }
+      return row.status === 'completed' ? 100 : 0;
+    },
+    [progress]
   );
 
   const completedQuestIds = new Set(
-    progress.filter((p) => p.status === 'completed').map((p) => p.quest_id)
+    quests.filter((q) => getQuestPct(q) >= 100).map((q) => q.id)
   );
 
-  const totalPoints = progress.reduce(
-    (sum, p) => sum + (p.status === 'completed' ? Number(p.points_earned || 0) : 0),
+  const localPoints = progress.reduce(
+    (sum, p) => sum + Number(p.points_earned || 0),
     0
   );
+  const totalPoints =
+    typeof authUser?.total_points === 'number'
+      ? authUser.total_points
+      : typeof user?.total_points === 'number'
+        ? user.total_points
+        : localPoints;
+
   const completedCount = completedQuestIds.size;
   const totalQuests = quests.length;
   const xpPct = totalQuests > 0 ? Math.round((completedCount / totalQuests) * 100) : 0;
@@ -320,11 +391,15 @@ export default function App() {
             <div className="bq-node-grid">
               {pois.map((poi) => {
                 const isSelected = selectedPoi?.id === poi.id;
-                const isArrived = justArrivedPoiId === poi.id;
                 const poiQuests = quests.filter((q) => q.poi_id === poi.id);
-                const isStamped =
-                  poiQuests.length > 0 &&
-                  poiQuests.every((q) => completedQuestIds.has(q.id));
+                const pct =
+                  poiQuests.length > 0
+                    ? Math.round(
+                        poiQuests.reduce((sum, q) => sum + getQuestPct(q), 0) /
+                          poiQuests.length
+                      )
+                    : 0;
+                const isStamped = poiQuests.length > 0 && pct >= 100;
                 const distMeters = position
                   ? Math.round(
                       haversineMeters(
@@ -346,7 +421,7 @@ export default function App() {
                     }}
                     className={`bq-node-card ${isSelected ? 'is-active' : ''} ${
                       isStamped ? 'is-stamped' : ''
-                    } ${isArrived ? 'is-arrived' : ''}`}
+                    }`}
                   >
                     <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a' }}>
                       <bdi>{poi.name}</bdi>
@@ -356,19 +431,26 @@ export default function App() {
                         {distMeters} m away
                       </div>
                     )}
-                    <span
-                      className={`bq-node-tag ${
-                        isStamped ? 'stamped' : isSelected ? 'active' : ''
-                      }`}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '6px',
+                        marginTop: '6px'
+                      }}
                     >
-                      {isStamped
-                        ? 'STAMPED'
-                        : isArrived
-                          ? 'SIGNAL LOCKED'
-                          : isSelected
-                            ? 'ACTIVE'
-                            : 'EXPLORE'}
-                    </span>
+                      <span
+                        className={`bq-node-tag ${
+                          isStamped ? 'stamped' : isSelected ? 'active' : ''
+                        }`}
+                      >
+                        {isStamped ? 'STAMPED' : isSelected ? 'ACTIVE' : 'EXPLORE'}
+                      </span>
+                      <span style={{ fontSize: '0.76rem', fontWeight: 800, color: '#475569' }}>
+                        {pct}%
+                      </span>
+                    </div>
                   </button>
                 );
               })}
@@ -411,7 +493,8 @@ export default function App() {
 
             {quests.map((quest) => {
               const poi = pois.find((p) => p.id === quest.poi_id);
-              const done = completedQuestIds.has(quest.id);
+              const pct = getQuestPct(quest);
+              const done = pct >= 100;
               return (
                 <div
                   key={quest.id}
@@ -421,7 +504,7 @@ export default function App() {
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                       <span className="bq-xp-pill">+{quest.points} XP</span>
                       <span className={`bq-node-tag ${done ? 'stamped' : 'active'}`}>
-                        {done ? 'STAMPED • Replay for Mastery' : 'AVAILABLE'}
+                        {done ? 'STAMPED • 100%' : `${pct}% DONE`}
                       </span>
                       <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#c2410c' }}>
                         {poi?.name || t('questPlaceTag')}
@@ -454,7 +537,7 @@ export default function App() {
 
         {activeTab === 'profile' && (
           <UserProfile
-            user={user}
+            user={authUser || user}
             onLogin={setUser}
             progress={progress}
             quests={quests}
@@ -468,8 +551,12 @@ export default function App() {
           quest={activeQuiz}
           poi={pois.find((p) => p.id === activeQuiz.poi_id) || selectedPoi}
           voice={voice}
-          onClose={() => setActiveQuiz(null)}
+          onClose={handleCloseQuiz}
           onComplete={handleQuizComplete}
+          onUserSync={async (patch) => {
+            setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+            await refreshProfile?.();
+          }}
         />
       )}
     </div>

@@ -50,6 +50,14 @@ export function initDatabase() {
       points INTEGER NOT NULL DEFAULT 100,
       FOREIGN KEY (poi_id) REFERENCES pois(id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS user_question_progress (
+  user_id INTEGER NOT NULL,
+  quest_id INTEGER NOT NULL,
+  question_index INTEGER NOT NULL,
+  is_correct INTEGER NOT NULL DEFAULT 0,
+  answered_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, quest_id, question_index)
+);
 
     CREATE TABLE IF NOT EXISTS badges (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

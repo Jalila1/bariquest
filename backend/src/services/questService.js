@@ -80,7 +80,8 @@ export const questService = {
     }
 
     const questions = normalizeQuestions(quest);
-    const activeQ = questions[Number(questionIndex)] || questions[0];
+    const qIdx = Number(questionIndex);
+    const activeQ = questions[qIdx] || questions[0];
 
     if (typeof selectedOptionIndex !== 'number') {
       throw Object.assign(new Error('selectedOptionIndex must be a number'), { status: 400 });
@@ -88,48 +89,82 @@ export const questService = {
 
     const isCorrect = selectedOptionIndex === activeQ.correct_option_index;
     const rewardPoints =
-      typeof earnedPointsOverride === 'number' ? earnedPointsOverride : (activeQ.points || quest.points);
+      typeof earnedPointsOverride === 'number' ? earnedPointsOverride : (activeQ.points || 25);
 
-    if (!isCorrect && rewardPoints <= 0) {
+    if (!isCorrect) {
+      const correctIndices = questRepository.getCorrectQuestionIndices(userId, questId);
+      const user = userRepository.findById(userId);
       return {
         correct: false,
+        alreadyAnsweredCorrectly: false,
         pointsEarned: 0,
+        totalPoints: user.total_points,
+        correctQuestionIndices: correctIndices,
+        questCorrectCount: correctIndices.length,
+        questTotalQuestions: questions.length,
+        questCompleted: correctIndices.length >= questions.length,
+        allQuestsCompleted:
+          questRepository.countCompletedQuests(userId) >= questRepository.countAllQuests(),
         newBadges: [],
         message: 'Incorrect answer. Try again!'
       };
     }
 
     const runCompletion = db.transaction(() => {
-      const alreadyCompleted = questRepository.findUserCompletion(userId, questId);
-      if (alreadyCompleted) {
+      const existingQ = questRepository.findQuestionProgress(userId, questId, qIdx);
+
+      // Already answered this specific question correctly before
+      if (existingQ && existingQ.is_correct === 1) {
+        const correctIndices = questRepository.getCorrectQuestionIndices(userId, questId);
         const user = userRepository.findById(userId);
         return {
           correct: true,
-          alreadyCompleted: true,
+          alreadyAnsweredCorrectly: true,
           pointsEarned: 0,
           totalPoints: user.total_points,
+          correctQuestionIndices: correctIndices,
+          questCorrectCount: correctIndices.length,
+          questTotalQuestions: questions.length,
+          questCompleted: correctIndices.length >= questions.length,
+          allQuestsCompleted:
+            questRepository.countCompletedQuests(userId) >= questRepository.countAllQuests(),
           newBadges: [],
-          message: 'Quest already completed previously.'
+          message: 'Question already answered correctly!'
         };
       }
 
-      questRepository.recordCompletion({
-        userId,
-        questId,
-        scoreEarned: rewardPoints,
-        completedAt
-      });
+      // First time answering this question correctly
+      questRepository.recordQuestionCorrect(userId, questId, qIdx);
 
       const updatedUser = userRepository.addPoints(userId, rewardPoints);
+      const correctIndices = questRepository.getCorrectQuestionIndices(userId, questId);
+      const questCompleted = correctIndices.length >= questions.length;
+
+      if (questCompleted) {
+        questRepository.recordCompletion({
+          userId,
+          questId,
+          scoreEarned: questions.reduce((sum, q) => sum + (q.points || 0), 0),
+          completedAt
+        });
+      }
+
       const newBadges = userRepository.awardEligibleBadges(userId, updatedUser.total_points, lang);
+      const allQuestsCompleted =
+        questRepository.countCompletedQuests(userId) >= questRepository.countAllQuests();
 
       return {
         correct: true,
-        alreadyCompleted: false,
+        alreadyAnsweredCorrectly: false,
         pointsEarned: rewardPoints,
         totalPoints: updatedUser.total_points,
+        correctQuestionIndices: correctIndices,
+        questCorrectCount: correctIndices.length,
+        questTotalQuestions: questions.length,
+        questCompleted,
+        allQuestsCompleted,
         newBadges,
-        message: 'Quest completed!'
+        message: questCompleted ? 'Quest completed!' : 'Correct! Keep going!'
       };
     });
 

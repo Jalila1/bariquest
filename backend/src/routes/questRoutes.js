@@ -32,7 +32,8 @@ router.post('/:id/complete', authenticateToken, (req, res, next) => {
     const result = questService.completeQuest({
       userId: req.user.id,
       questId: Number(req.params.id),
-      selectedOptionIndex: req.body.selectedOptionIndex,
+      selectedOptionIndex: Number(req.body.selectedOptionIndex),
+      questionIndex: Number(req.body.questionIndex ?? 0),
       lang
     });
     res.json(result);

@@ -1,183 +1,90 @@
-﻿import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { api, enqueueOfflineAction, getQueuedActions, clearQueuedActions } from '../services/api';
-import { useLanguage } from './LanguageProvider';
+﻿import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
+const API_BASE = 'http://localhost:5000/api';
 const AuthContext = createContext(null);
 
-const OFFLINE_POINTS_KEY = 'bariquest_offline_points';
-
 export function AuthProvider({ children }) {
-  const { lang } = useLanguage();
-  const [token, setToken] = useState(() => localStorage.getItem('bariquest_token') || '');
+  const [token, setToken] = useState(() => localStorage.getItem('bq_token') || '');
   const [user, setUser] = useState(null);
-  const [badges, setBadges] = useState([]);
   const [progress, setProgress] = useState([]);
-  const [offlinePoints, setOfflinePoints] = useState(() =>
-    Number(localStorage.getItem(OFFLINE_POINTS_KEY) || 0)
-  );
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const [queuedCount, setQueuedCount] = useState(0);
+  const [loading, setLoading] = useState(false);
 
-  const refreshQueueCount = useCallback(async () => {
-    const items = await getQueuedActions();
-    setQueuedCount(items.length);
-  }, []);
+  const refreshProfile = useCallback(async (activeToken = token) => {
+    if (!activeToken) {
+      setUser(null);
+      setProgress([]);
+      return null;
+    }
 
-  const refreshProfile = useCallback(async () => {
-    if (!token || !navigator.onLine) return;
     try {
-      const [profile, prog] = await Promise.all([
-        api.getProfile(token),
-        api.getProgress(token)
+      const [meRes, progRes] = await Promise.all([
+        fetch(`${API_BASE}/auth/me`, {
+          headers: { Authorization: `Bearer ${activeToken}` }
+        }),
+        fetch(`${API_BASE}/quests/progress`, {
+          headers: { Authorization: `Bearer ${activeToken}` }
+        })
       ]);
-      setUser(profile);
-      setBadges(profile.badges || []);
-      setProgress(prog || []);
-    } catch {
-      // Offline or expired token
-    }
-  }, [token]);
 
-  const flushOfflineQueue = useCallback(async () => {
-    if (!token || !navigator.onLine) return;
-    const queued = await getQueuedActions();
-    if (queued.length === 0) return;
-
-    try {
-      const report = await api.syncActions(queued, token, lang);
-      await clearQueuedActions();
-      setQueuedCount(0);
-      localStorage.removeItem(OFFLINE_POINTS_KEY);
-      setOfflinePoints(0);
-      if (report?.profile) {
-        setUser(report.profile.user);
-        setBadges(report.profile.badges || []);
-        setProgress(report.profile.progress || []);
+      if (meRes.ok) {
+        const meData = await meRes.json();
+        setUser(meData.user || meData);
+      } else if (meRes.status === 401) {
+        localStorage.removeItem('bq_token');
+        setToken('');
+        setUser(null);
+        setProgress([]);
+        return null;
       }
-    } catch {
-      // Keep queued actions if sync fails temporarily
+
+      if (progRes.ok) {
+        const progData = await progRes.json();
+        setProgress(Array.isArray(progData) ? progData : []);
+      }
+    } catch (err) {
+      console.error('Auth refreshProfile failed:', err);
     }
-  }, [token, lang]);
-
-  useEffect(() => {
-    const onOnline = () => {
-      setIsOnline(true);
-      flushOfflineQueue();
-    };
-    const onOffline = () => setIsOnline(false);
-
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    refreshQueueCount();
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, [flushOfflineQueue, refreshQueueCount]);
+    return null;
+  }, [token]);
 
   useEffect(() => {
     if (token) {
-      localStorage.setItem('bariquest_token', token);
-      if (navigator.onLine) {
-        refreshProfile();
-        flushOfflineQueue();
-      }
-    } else {
-      localStorage.removeItem('bariquest_token');
-      setUser(null);
-      setBadges([]);
-      setProgress([]);
+      refreshProfile(token);
     }
-  }, [token, refreshProfile, flushOfflineQueue]);
+  }, [token, refreshProfile]);
 
-  const login = async (email, password) => {
-    if (!navigator.onLine) {
-      throw new Error('You are offline. You can continue playing offline and sign in when reconnected.');
+  const login = useCallback((newToken, newUser) => {
+    if (newToken) {
+      localStorage.setItem('bq_token', newToken);
+      setToken(newToken);
     }
-    const res = await api.login({ email, password });
-    setToken(res.token);
-    setUser(res.user);
-  };
-
-  const register = async (username, email, password) => {
-    if (!navigator.onLine) {
-      throw new Error('You are offline. Connect to the internet to create an account.');
+    if (newUser) {
+      setUser(newUser);
     }
-    const res = await api.register({ username, email, password });
-    setToken(res.token);
-    setUser(res.user);
-  };
-
-  const logout = () => setToken('');
-
-  const submitQuestAnswer = async (
-    questId,
-    selectedOptionIndex,
-    questionIndex = 0,
-    earnedPointsOverride = null
-  ) => {
-    const fallbackPoints = earnedPointsOverride ?? 10;
-
-    if (!navigator.onLine) {
-      await enqueueOfflineAction({
-        type: 'COMPLETE_QUEST',
-        questId,
-        selectedOptionIndex,
-        questionIndex,
-        earnedPoints: fallbackPoints
-      });
-      await refreshQueueCount();
-      const nextOfflinePts = offlinePoints + fallbackPoints;
-      setOfflinePoints(nextOfflinePts);
-      localStorage.setItem(OFFLINE_POINTS_KEY, String(nextOfflinePts));
-
-      return {
-        correct: true,
-        offlineQueued: true,
-        pointsEarned: fallbackPoints,
-        message: token
-          ? 'Saved offline! Will sync automatically when reconnected.'
-          : 'Saved offline in guest mode! Sign in when online to sync your cloud profile.'
-      };
+    if (newToken) {
+      refreshProfile(newToken);
     }
+  }, [refreshProfile]);
 
-    if (!token) {
-      return {
-        correct: true,
-        guestOnly: true,
-        pointsEarned: 0,
-        message: 'Answered in guest mode. Sign in to save points to your profile.'
-      };
-    }
-
-    const result = await api.completeQuest(
-      questId,
-      selectedOptionIndex,
-      token,
-      lang,
-      questionIndex,
-      earnedPointsOverride
-    );
-    if (result.correct) {
-      await refreshProfile();
-    }
-    return result;
-  };
+  const logout = useCallback(() => {
+    localStorage.removeItem('bq_token');
+    setToken('');
+    setUser(null);
+    setProgress([]);
+  }, []);
 
   return (
     <AuthContext.Provider
       value={{
         token,
         user,
-        badges,
         progress,
-        offlinePoints,
-        isOnline,
-        queuedCount,
+        loading,
+        setLoading,
+        setUser,
+        setProgress,
         login,
-        register,
         logout,
-        submitQuestAnswer,
         refreshProfile
       }}
     >
@@ -187,5 +94,9 @@ export function AuthProvider({ children }) {
 }
 
 export function useAuth() {
-  return useContext(AuthContext);
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used inside an AuthProvider');
+  }
+  return ctx;
 }

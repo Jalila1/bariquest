@@ -12,6 +12,7 @@ import {
   UtensilsCrossed
 } from 'lucide-react';
 import { useLanguage } from '../providers/LanguageProvider';
+import { api } from '../services/api';
 
 function normalizeQuestions(quest) {
   if (!quest) return [];
@@ -113,8 +114,17 @@ function shuffleQuestionOptions(questions) {
   });
 }
 
-export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
-  const { t } = useLanguage();
+function getAuthToken() {
+  return (
+    localStorage.getItem('token') ||
+    localStorage.getItem('bariquest_token') ||
+    localStorage.getItem('authToken') ||
+    ''
+  );
+}
+
+export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync, voice }) {
+  const { t, lang } = useLanguage();
   const rawQuestions = normalizeQuestions(quest);
   const [shuffleNonce, setShuffleNonce] = useState(0);
   const [questions, setQuestions] = useState(() => shuffleQuestionOptions(rawQuestions));
@@ -125,6 +135,7 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
+  const [questionResults, setQuestionResults] = useState({});
   const [showHint, setShowHint] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [finalResult, setFinalResult] = useState(null);
@@ -134,6 +145,7 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
     setQuestions(shuffleQuestionOptions(normalizeQuestions(quest)));
     setCurrentIndex(0);
     setAnswers({});
+    setQuestionResults({});
     setShowHint(false);
     setSubmitting(false);
     setFinalResult(null);
@@ -154,10 +166,41 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
   const hintText = getOrecchietteHint(activeQuestion.question, isPastaQuest);
   const nonnaNote = getOrecchietteNonnaNote(activeQuestion.question, isPastaQuest);
 
-  const handleSelectOption = (idx) => {
+  const submitQuestionToBackend = async (qIdx, shuffledOptionIdx) => {
+    const q = questions[qIdx];
+    const origOptionIndex = Array.isArray(q?.optionOrigIndices)
+      ? q.optionOrigIndices[shuffledOptionIdx]
+      : shuffledOptionIdx;
+    const token = getAuthToken();
+
+    if (!token || !quest?.id) return null;
+
+    const result = await api.completeQuest(
+      Number(quest.id),
+      Number(origOptionIndex),
+      token,
+      lang || 'en',
+      Number(qIdx),
+      null
+    );
+
+    setQuestionResults((prev) => ({ ...prev, [qIdx]: result }));
+    if (typeof result?.totalPoints === 'number') {
+      onUserSync?.({ total_points: result.totalPoints, allQuestsCompleted: result.allQuestsCompleted });
+    }
+    return result;
+  };
+
+  const handleSelectOption = async (idx) => {
     if (finalResult || submitting) return;
     setError('');
     setAnswers((prev) => ({ ...prev, [currentIndex]: idx }));
+
+    try {
+      await submitQuestionToBackend(currentIndex, idx);
+    } catch (err) {
+      setError(err?.message || 'Could not save answer to server.');
+    }
   };
 
   const handleGoToQuestion = (nextIdx) => {
@@ -191,23 +234,38 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
     const correctCount = questions.reduce((acc, q, idx) => {
       return acc + (Number(answers[idx]) === Number(q.correct_option_index) ? 1 : 0);
     }, 0);
-    const earnedPoints =
-      correctCount === totalQuestions
-        ? totalPoints
-        : Math.round((correctCount / totalQuestions) * totalPoints);
+    const earnedFromBackend = Object.values(questionResults).reduce(
+      (sum, r) => sum + Number(r?.pointsEarned ?? 0),
+      0
+    );
+    const latestTotalPoints = Object.values(questionResults).reduce(
+      (latest, r) => (typeof r?.totalPoints === 'number' ? r.totalPoints : latest),
+      null
+    );
     const passed = correctCount > 0;
+
+    const origAnswers = questions.map((q, idx) =>
+      Array.isArray(q.optionOrigIndices) ? q.optionOrigIndices[answers[idx]] : answers[idx]
+    );
 
     try {
       const response = await onComplete?.({
         quest,
         poi,
-        selectedOption: answers[0] ?? 0,
-        answers,
+        selectedOption: origAnswers[0] ?? 0,
+        answers: origAnswers,
+        questionResults,
         correctCount,
         totalQuestions,
-        earnedPoints,
+        earnedPoints: earnedFromBackend,
+        totalPoints: latestTotalPoints,
         passed
       });
+
+      const resolvedEarned =
+        typeof response?.pointsEarned === 'number'
+          ? response.pointsEarned
+          : response?.points_earned ?? earnedFromBackend;
 
       const resolvedMessage =
         response?.message ||
@@ -221,7 +279,9 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
         correct: response?.correct ?? passed,
         correctCount,
         totalQuestions,
-        points_earned: response?.points_earned ?? (passed ? earnedPoints : 0),
+        points_earned: resolvedEarned,
+        totalPoints: response?.totalPoints ?? latestTotalPoints,
+        allQuestsCompleted: Boolean(response?.allQuestsCompleted),
         message: resolvedMessage
       });
     } catch (err) {
@@ -230,7 +290,8 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
         correct: passed,
         correctCount,
         totalQuestions,
-        points_earned: passed ? earnedPoints : 0,
+        points_earned: earnedFromBackend,
+        totalPoints: latestTotalPoints,
         message: err?.message || 'Saved locally.'
       });
     } finally {
@@ -257,6 +318,8 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
         accentSoft: '#fff7ed',
         accentBorder: '#fdba74'
       };
+
+  const currentBackendResult = questionResults[currentIndex];
 
   return (
     <div style={styles.backdrop} role="dialog" aria-modal="true" aria-label={quest.title}>
@@ -435,6 +498,13 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
                       : 'Correct!'
                     : 'Not quite — check the highlighted right answer.'}
                 </strong>
+                {typeof currentBackendResult?.pointsEarned === 'number' && (
+                  <div style={styles.nonnaNoteText}>
+                    {currentBackendResult.alreadyAnsweredCorrectly
+                      ? 'Already mastered (+0 pts)'
+                      : `+${currentBackendResult.pointsEarned} pts saved (Total: ${currentBackendResult.totalPoints})`}
+                  </div>
+                )}
                 {nonnaNote && <div style={styles.nonnaNoteText}><bdi>{nonnaNote}</bdi></div>}
               </div>
             </div>
@@ -461,6 +531,9 @@ export default function QuizModal({ quest, poi, onClose, onComplete, voice }) {
             <div style={styles.resultMeta}>
               Score: {finalResult.correctCount} / {finalResult.totalQuestions} • Earned:{' '}
               <strong>+{finalResult.points_earned} pts</strong>
+              {typeof finalResult.totalPoints === 'number' && (
+                <> • Total: <strong>{finalResult.totalPoints} pts</strong></>
+              )}
             </div>
           </div>
         )}

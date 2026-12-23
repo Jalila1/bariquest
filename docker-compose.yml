@@ -1,4 +1,4 @@
-﻿services:
+services:
   backend:
     build:
       context: ./backend
@@ -11,6 +11,7 @@
     environment:
       - NODE_ENV=production
       - PORT=5000
+      - JWT_SECRET=BbY1NM7mkO8HpZdiv0uetwryqD9zQCTs
     restart: unless-stopped
 
   frontend:
