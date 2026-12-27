@@ -1,9 +1,26 @@
-﻿function getCtx() {
+﻿const MUTE_KEY = 'bq_sfx_muted';
+
+export function isSfxMuted() {
+  try {
+    return localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setSfxMuted(muted) {
+  try {
+    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  } catch {}
+}
+
+function getCtx() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   return Ctx ? new Ctx() : null;
 }
 
 export function playSequence(notes = [], type = 'triangle', volume = 0.08) {
+  if (isSfxMuted()) return;
   try {
     const ctx = getCtx();
     if (!ctx) return;

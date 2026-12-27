@@ -39,6 +39,11 @@ const UI_STRINGS = {
     simulateArrival: 'Arrive & Hear Story',
     openMissionQuiz: 'Open Mission & Quiz',
     storyHeading: 'Place Story',
+    tipHeading: 'Local Tip',
+    originHeading: 'Origin',
+    providedHeading: 'What You Get Here',
+    arrivedBadge: 'Arrived',
+    stopListening: 'Stop',
     arrivedStoryBanner: 'You arrived! Enjoy the story first, then open the mission quiz.',
     nearbyTag: 'Nearby',
     completedOpenTag: 'Completed • Open',
@@ -48,7 +53,16 @@ const UI_STRINGS = {
     nextQuestion: 'Next Question',
     finishQuiz: 'Finish Quest',
     points: 'Points',
+    totalXp: 'Total Points',
+    questsCompleted: 'Quests Completed',
     badges: 'Earned Badges',
+    certificateTitle: 'BariQuest Certificate of Mastery',
+    certificateBody:
+      'This certifies that {name} has completed all BariQuest missions with {points} pts and is ready to guide friends & family through Bari.',
+    certificateLocked:
+      'Complete all quests ({completed}/{total}) to unlock your printable certificate.',
+    printPdf: 'Print PDF',
+    closeBtn: 'Close',
     offlineBanner: 'Offline mode: progress is saved locally and syncs automatically when back online.',
     loginRequiredForSync: 'Sign in when online to permanently sync your cloud profile and badges.'
   },
@@ -78,6 +92,11 @@ const UI_STRINGS = {
     simulateArrival: 'Arriver et écouter l’histoire',
     openMissionQuiz: 'Ouvrir la mission et le quiz',
     storyHeading: 'Histoire du lieu',
+    tipHeading: 'Conseil local',
+    originHeading: 'Origine',
+    providedHeading: 'À découvrir ici',
+    arrivedBadge: 'Arrivé',
+    stopListening: 'Arrêter',
     arrivedStoryBanner: 'Vous êtes arrivé ! Écoutez l’histoire puis lancez le quiz.',
     nearbyTag: 'À proximité',
     completedOpenTag: 'Terminé • Ouvert',
@@ -87,7 +106,16 @@ const UI_STRINGS = {
     nextQuestion: 'Question suivante',
     finishQuiz: 'Terminer la quête',
     points: 'Points',
+    totalXp: 'Points totaux',
+    questsCompleted: 'Quêtes terminées',
     badges: 'Badges obtenus',
+    certificateTitle: 'Certificat de Maîtrise BariQuest',
+    certificateBody:
+      'Ce certificat atteste que {name} a terminé toutes les missions BariQuest avec {points} pts et peut guider ses proches à Bari.',
+    certificateLocked:
+      'Terminez toutes les quêtes ({completed}/{total}) pour débloquer votre certificat imprimable.',
+    printPdf: 'Imprimer PDF',
+    closeBtn: 'Fermer',
     offlineBanner: 'Mode hors ligne : progression enregistrée et synchronisée au retour réseau.',
     loginRequiredForSync: 'Connectez-vous une fois en ligne pour synchroniser votre profil et vos badges.'
   },
@@ -117,6 +145,11 @@ const UI_STRINGS = {
     simulateArrival: 'Arriva e ascolta la storia',
     openMissionQuiz: 'Apri missione e quiz',
     storyHeading: 'Storia del luogo',
+    tipHeading: 'Consiglio locale',
+    originHeading: 'Origine',
+    providedHeading: 'Cosa trovi qui',
+    arrivedBadge: 'Arrivato',
+    stopListening: 'Ferma',
     arrivedStoryBanner: 'Sei arrivato! Ascolta prima la storia e poi apri il quiz.',
     nearbyTag: 'Vicino',
     completedOpenTag: 'Completato • Aperto',
@@ -126,7 +159,16 @@ const UI_STRINGS = {
     nextQuestion: 'Domanda successiva',
     finishQuiz: 'Completa missione',
     points: 'Punti',
+    totalXp: 'Punti totali',
+    questsCompleted: 'Missioni completate',
     badges: 'Badge ottenuti',
+    certificateTitle: 'Attestato di Padronanza BariQuest',
+    certificateBody:
+      'Si certifica che {name} ha completato tutte le missioni BariQuest con {points} pt ed è pronto a guidare amici e famiglia a Bari.',
+    certificateLocked:
+      'Completa tutte le missioni ({completed}/{total}) per sbloccare l’attestato stampabile.',
+    printPdf: 'Stampa PDF',
+    closeBtn: 'Chiudi',
     offlineBanner: 'Modalità offline: progressi salvati e sincronizzati appena torni online.',
     loginRequiredForSync: 'Accedi quando sei online per sincronizzare profilo e badge sul cloud.'
   },
@@ -156,6 +198,11 @@ const UI_STRINGS = {
     simulateArrival: 'Llegar y oír historia',
     openMissionQuiz: 'Abrir misión y quiz',
     storyHeading: 'Historia del lugar',
+    tipHeading: 'Consejo local',
+    originHeading: 'Origen',
+    providedHeading: 'Qué encontrarás aquí',
+    arrivedBadge: 'Llegaste',
+    stopListening: 'Detener',
     arrivedStoryBanner: '¡Llegaste! Escucha primero la historia y luego abre el quiz.',
     nearbyTag: 'Cerca',
     completedOpenTag: 'Completado • Abierto',
@@ -165,7 +212,16 @@ const UI_STRINGS = {
     nextQuestion: 'Siguiente pregunta',
     finishQuiz: 'Finalizar misión',
     points: 'Puntos',
+    totalXp: 'Puntos totales',
+    questsCompleted: 'Misiones completadas',
     badges: 'Insignias ganadas',
+    certificateTitle: 'Certificado de Maestría BariQuest',
+    certificateBody:
+      'Esto certifica que {name} ha completado todas las misiones de BariQuest con {points} pts y está listo para guiar a su familia y amigos por Bari.',
+    certificateLocked:
+      'Completa todas las misiones ({completed}/{total}) para desbloquear tu certificado imprimible.',
+    printPdf: 'Imprimir PDF',
+    closeBtn: 'Cerrar',
     offlineBanner: 'Modo sin conexión: tu progreso se sincronizará al volver la conexión.',
     loginRequiredForSync: 'Inicia sesión cuando haya conexión para sincronizar tu perfil y tus insignias.'
   },
@@ -195,6 +251,11 @@ const UI_STRINGS = {
     simulateArrival: 'Ankommen & Story hören',
     openMissionQuiz: 'Mission & Quiz öffnen',
     storyHeading: 'Ortsgeschichte',
+    tipHeading: 'Lokaler Tipp',
+    originHeading: 'Ursprung',
+    providedHeading: 'Was dich hier erwartet',
+    arrivedBadge: 'Angekommen',
+    stopListening: 'Stopp',
     arrivedStoryBanner: 'Angekommen! Erst die Geschichte hören, dann das Quiz starten.',
     nearbyTag: 'In der Nähe',
     completedOpenTag: 'Erledigt • Offen',
@@ -204,7 +265,16 @@ const UI_STRINGS = {
     nextQuestion: 'Nächste Frage',
     finishQuiz: 'Quest abschließen',
     points: 'Punkte',
+    totalXp: 'Gesamtpunkte',
+    questsCompleted: 'Abgeschlossene Quests',
     badges: 'Verdiente Abzeichen',
+    certificateTitle: 'BariQuest-Meisterzertifikat',
+    certificateBody:
+      'Hiermit wird bestätigt, dass {name} alle BariQuest-Missionen mit {points} Pkt. abgeschlossen hat und Freunde & Familie durch Bari führen kann.',
+    certificateLocked:
+      'Schließe alle Quests ({completed}/{total}) ab, um dein druckbares Zertifikat freizuschalten.',
+    printPdf: 'PDF drucken',
+    closeBtn: 'Schließen',
     offlineBanner: 'Offline-Modus: Fortschritt wird lokal gespeichert und später synchronisiert.',
     loginRequiredForSync: 'Melde dich online an, um Profil und Abzeichen dauerhaft zu synchronisieren.'
   },
@@ -234,6 +304,11 @@ const UI_STRINGS = {
     simulateArrival: 'Chegar e ouvir história',
     openMissionQuiz: 'Abrir missão e quiz',
     storyHeading: 'História do local',
+    tipHeading: 'Dica local',
+    originHeading: 'Origem',
+    providedHeading: 'O que encontra aqui',
+    arrivedBadge: 'Chegou',
+    stopListening: 'Parar',
     arrivedStoryBanner: 'Chegou! Ouça primeiro a história e depois abra o quiz.',
     nearbyTag: 'Por perto',
     completedOpenTag: 'Concluído • Aberto',
@@ -243,7 +318,16 @@ const UI_STRINGS = {
     nextQuestion: 'Próxima pergunta',
     finishQuiz: 'Concluir missão',
     points: 'Pontos',
+    totalXp: 'Pontos totais',
+    questsCompleted: 'Missões concluídas',
     badges: 'Medalhas conquistadas',
+    certificateTitle: 'Certificado de Mestria BariQuest',
+    certificateBody:
+      'Certifica-se que {name} concluiu todas as missões BariQuest com {points} pts e está pronto para guiar amigos e família por Bari.',
+    certificateLocked:
+      'Conclua todas as missões ({completed}/{total}) para desbloquear o certificado imprimível.',
+    printPdf: 'Imprimir PDF',
+    closeBtn: 'Fechar',
     offlineBanner: 'Modo offline: progresso guardado e sincronizado quando voltar a ficar online.',
     loginRequiredForSync: 'Entre quando estiver online para sincronizar o perfil e as medalhas.'
   },
@@ -273,6 +357,11 @@ const UI_STRINGS = {
     simulateArrival: 'الوصول وسماع القصة',
     openMissionQuiz: 'فتح المهمة والاختبار',
     storyHeading: 'قصة المكان',
+    tipHeading: 'نصيحة محلية',
+    originHeading: 'الأصل',
+    providedHeading: 'ما يقدمه المكان',
+    arrivedBadge: 'تم الوصول',
+    stopListening: 'إيقاف',
     arrivedStoryBanner: 'لقد وصلت! استمع إلى القصة أولاً ثم افتح الاختبار.',
     nearbyTag: 'قريب',
     completedOpenTag: 'مكتمل • مفتوح',
@@ -282,7 +371,16 @@ const UI_STRINGS = {
     nextQuestion: 'السؤال التالي',
     finishQuiz: 'إنهاء المهمة',
     points: 'نقاط',
+    totalXp: 'إجمالي النقاط',
+    questsCompleted: 'المهام المكتملة',
     badges: 'الشارات المكتسبة',
+    certificateTitle: 'شهادة إتمام باري كويست',
+    certificateBody:
+      'تشهد هذه الشهادة بأن {name} قد أتم جميع مهام باري كويست برصيد {points} نقطة وهو مستعد لإرشاد الأصدقاء والعائلة في باري.',
+    certificateLocked:
+      'أكمل جميع المهام ({completed}/{total}) لفتح الشهادة القابلة للطباعة.',
+    printPdf: 'طباعة PDF',
+    closeBtn: 'إغلاق',
     offlineBanner: 'وضع عدم الاتصال: يتم حفظ التقدم ومزامنته تلقائياً عند عودة الإنترنت.',
     loginRequiredForSync: 'سجّل الدخول عند الاتصال بالإنترنت لمزامنة ملفك الشخصي وشاراتك.'
   },
@@ -312,6 +410,11 @@ const UI_STRINGS = {
     simulateArrival: '到着してストーリーを聴く',
     openMissionQuiz: 'ミッションとクイズを開く',
     storyHeading: '場所の物語',
+    tipHeading: '現地のヒント',
+    originHeading: '由来',
+    providedHeading: 'ここで楽しめること',
+    arrivedBadge: '到着',
+    stopListening: '停止',
     arrivedStoryBanner: '到着しました！まずストーリーを聴いてからクイズを開きましょう。',
     nearbyTag: '近く',
     completedOpenTag: '完了・オープン',
@@ -321,7 +424,16 @@ const UI_STRINGS = {
     nextQuestion: '次の問題',
     finishQuiz: 'クエスト完了',
     points: 'ポイント',
+    totalXp: '合計ポイント',
+    questsCompleted: '完了ミッション',
     badges: '獲得バッジ',
+    certificateTitle: 'BariQuest マスター認定証',
+    certificateBody:
+      '{name} さんは {points} ポイントで全ミッションを完了し、バーリを案内する準備が整いました。',
+    certificateLocked:
+      '印刷可能な認定証を解除するには全ミッション（{completed}/{total}）を完了してください。',
+    printPdf: 'PDF印刷',
+    closeBtn: '閉じる',
     offlineBanner: 'オフラインモード：進捗は保存され、再接続時に自動同期されます。',
     loginRequiredForSync: 'オンライン時にログインするとプロフィールとバッジが同期されます。'
   },
@@ -351,6 +463,11 @@ const UI_STRINGS = {
     simulateArrival: '抵达并聆听故事',
     openMissionQuiz: '打开任务与测验',
     storyHeading: '景点故事',
+    tipHeading: '本地贴士',
+    originHeading: '起源',
+    providedHeading: '这里提供什么',
+    arrivedBadge: '已抵达',
+    stopListening: '停止',
     arrivedStoryBanner: '已抵达景点！先聆听故事，再打开测验。',
     nearbyTag: '附近',
     completedOpenTag: '已完成 • 已解锁',
@@ -360,7 +477,16 @@ const UI_STRINGS = {
     nextQuestion: '下一题',
     finishQuiz: '完成任务',
     points: '积分',
+    totalXp: '总积分',
+    questsCompleted: '已完成任务',
     badges: '已获徽章',
+    certificateTitle: 'BariQuest 精通证书',
+    certificateBody:
+      '特此证明 {name} 已以 {points} 分完成全部 BariQuest 任务，可带领亲友畅游巴里。',
+    certificateLocked:
+      '完成全部任务（{completed}/{total}）即可解锁可打印证书。',
+    printPdf: '打印 PDF',
+    closeBtn: '关闭',
     offlineBanner: '离线模式：进度已本地保存，联网后将自动同步。',
     loginRequiredForSync: '联网后登录即可同步您的个人档案与徽章。'
   }
@@ -383,7 +509,15 @@ export function LanguageProvider({ children }) {
     document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
   }, [lang, isRtl]);
 
-  const t = (key) => UI_STRINGS[lang]?.[key] || UI_STRINGS.en[key] || key;
+  const t = (key, vars) => {
+    let str = UI_STRINGS[lang]?.[key] || UI_STRINGS.en[key] || key;
+    if (vars && typeof vars === 'object') {
+      Object.entries(vars).forEach(([k, v]) => {
+        str = str.replaceAll(`{${k}}`, String(v));
+      });
+    }
+    return str;
+  };
 
   return (
     <LanguageContext.Provider

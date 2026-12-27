@@ -1,148 +1,145 @@
-﻿import { Navigation2, CheckCircle2 } from 'lucide-react';
+﻿import { Volume2, Square, MapPin, Sparkles, UtensilsCrossed, Compass } from 'lucide-react';
 import { useLanguage } from '../providers/LanguageProvider';
-import { haversineMeters } from '../hooks/useGeolocation';
-import AnimatedStoryPlayer from './AnimatedStoryPlayer';
+import { getLocalizedField, getLocalizedList } from '../utils/poiLocale';
 
 export default function LocationCard({
   poi,
   quest,
   isCompletedOpen,
-  userPosition,
   justArrived,
   voice,
   onSimulateArrival,
-  onOpenQuiz
+  onOpenQuiz,
 }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   if (!poi) return null;
 
-  const distMeters = userPosition
-    ? Math.round(
-        haversineMeters(
-          userPosition.latitude,
-          userPosition.longitude,
-          poi.latitude,
-          poi.longitude
-        )
-      )
-    : null;
+  const name = getLocalizedField(poi, 'name', lang) || poi.name;
+  const story =
+    getLocalizedField(poi, 'story', lang) ||
+    getLocalizedField(poi, 'description', lang) ||
+    poi.story ||
+    poi.description ||
+    '';
+  const tip = getLocalizedField(poi, 'tip', lang) || poi.tip || '';
+  const origin = getLocalizedField(poi, 'origin', lang) || poi.origin || '';
+  const provided = getLocalizedList(poi, 'provided', lang);
 
-  const isNearby = distMeters !== null && distMeters <= 250;
+  const spokenText = [name, story, origin ? `${t('originHeading')}: ${origin}` : '', tip ? `${t('tipHeading')}: ${tip}` : '']
+    .filter(Boolean)
+    .join('. ');
+
+  const handleToggleVoice = () => {
+    if (!voice?.speak) return;
+    if (voice.isSpeaking) {
+      voice.stopSpeaking?.();
+    } else {
+      voice.speak(spokenText);
+    }
+  };
 
   return (
-    <div style={styles.card}>
-      {justArrived && <div style={styles.arrivedBanner}>{t('arrivedStoryBanner')}</div>}
-
-      <div style={styles.topRow}>
+    <section className="bq-mission-row" style={{ marginTop: '14px', display: 'block' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
         <div>
-          <div style={styles.tags}>
-            <span style={styles.category}><bdi>{poi.category}</bdi></span>
-            {quest && <span style={styles.questTag}>{t('questPlaceTag')}</span>}
-            {isNearby && (
-              <span style={styles.nearbyTag}>
-                {t('nearbyTag')} ({distMeters} m)
-              </span>
-            )}
-            {isCompletedOpen && (
-              <span style={styles.openTag}>
-                <CheckCircle2 size={13} />
-                {t('completedOpenTag')}
-              </span>
-            )}
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="bq-node-tag active">
+              <MapPin size={12} style={{ marginRight: '4px' }} />
+              {t('questPlaceTag')}
+            </span>
+            {justArrived && <span className="bq-node-tag stamped">{t('arrivedBadge')}</span>}
+            {isCompletedOpen && <span className="bq-node-tag stamped">100%</span>}
           </div>
-          <h2 style={styles.name}><bdi>{poi.name}</bdi></h2>
+          <h3 style={{ margin: '8px 0 4px', fontSize: '1.2rem', color: '#2b241d' }}>
+            <bdi>{name}</bdi>
+          </h3>
         </div>
 
-        <button type="button" onClick={() => onSimulateArrival(poi)} style={styles.arriveBtn}>
-          <Navigation2 size={16} />
-          {t('simulateArrival')}
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {voice?.speak && (
+            <button type="button" className="bq-sfx-btn" onClick={handleToggleVoice}>
+              {voice.isSpeaking ? <Square size={14} /> : <Volume2 size={14} />}{' '}
+              {voice.isSpeaking ? t('stopListening') : t('listenStory')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="bq-sfx-btn bq-sfx-btn--teal"
+            onClick={() => onSimulateArrival?.(poi)}
+          >
+            {t('simulateArrival')}
+          </button>
+          {quest && (
+            <button
+              type="button"
+              className="bq-btn-game"
+              onClick={onOpenQuiz}
+              style={{ background: '#c05a37', color: '#fff', padding: '8px 14px' }}
+            >
+              {t('openMissionQuiz')}
+            </button>
+          )}
+        </div>
       </div>
 
-      <p style={styles.descText}><bdi>{poi.description}</bdi></p>
+      {story && (
+        <div style={{ marginTop: '12px' }}>
+          <strong style={{ fontSize: '0.85rem', color: '#6b5e52' }}>{t('storyHeading')}</strong>
+          <p style={{ margin: '4px 0 0', lineHeight: 1.55, color: '#2b241d' }}>
+            <bdi>{story}</bdi>
+          </p>
+        </div>
+      )}
 
-      <AnimatedStoryPlayer
-        poi={poi}
-        voice={voice}
-        onOpenQuiz={quest ? onOpenQuiz : null}
-      />
-    </div>
+      {(origin || tip) && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: '10px',
+            marginTop: '12px',
+          }}
+        >
+          {origin && (
+            <div style={{ background: '#f8f5f0', borderRadius: '12px', padding: '10px 12px' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#1f5e6b' }}>
+                <Compass size={13} style={{ marginRight: '5px', verticalAlign: '-2px' }} />
+                {t('originHeading')}
+              </div>
+              <div style={{ fontSize: '0.9rem', marginTop: '4px' }}>
+                <bdi>{origin}</bdi>
+              </div>
+            </div>
+          )}
+          {tip && (
+            <div style={{ background: '#fff6e6', borderRadius: '12px', padding: '10px 12px' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#8a4b14' }}>
+                <Sparkles size={13} style={{ marginRight: '5px', verticalAlign: '-2px' }} />
+                {t('tipHeading')}
+              </div>
+              <div style={{ fontSize: '0.9rem', marginTop: '4px' }}>
+                <bdi>{tip}</bdi>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {provided.length > 0 && (
+        <div style={{ marginTop: '12px' }}>
+          <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#6b5e52', marginBottom: '6px' }}>
+            <UtensilsCrossed size={13} style={{ marginRight: '5px', verticalAlign: '-2px' }} />
+            {t('providedHeading')}
+          </div>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {provided.map((item, idx) => (
+              <span key={idx} className="bq-xp-pill">
+                <bdi>{item}</bdi>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
-
-const styles = {
-  card: {
-    background: '#ffffff',
-    border: '1px solid #fed7aa',
-    borderRadius: '20px',
-    padding: '20px',
-    marginTop: '16px',
-    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.05)'
-  },
-  arrivedBanner: {
-    background: '#dcfce7',
-    color: '#166534',
-    padding: '10px 14px',
-    borderRadius: '12px',
-    fontWeight: 700,
-    fontSize: '0.9rem',
-    marginBottom: '14px'
-  },
-  topRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: '12px'
-  },
-  tags: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' },
-  category: {
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    background: '#ffedd5',
-    color: '#c2410c',
-    padding: '4px 10px',
-    borderRadius: '999px'
-  },
-  questTag: {
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    background: '#e0f2fe',
-    color: '#0369a1',
-    padding: '4px 10px',
-    borderRadius: '999px'
-  },
-  nearbyTag: {
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    background: '#fef9c3',
-    color: '#854d0e',
-    padding: '4px 10px',
-    borderRadius: '999px'
-  },
-  openTag: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '4px',
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    background: '#dcfce7',
-    color: '#166534',
-    padding: '4px 10px',
-    borderRadius: '999px'
-  },
-  name: { margin: '8px 0 0', fontSize: '1.35rem', color: '#0f172a' },
-  descText: { margin: '10px 0 0', color: '#475569', lineHeight: 1.5, fontSize: '0.95rem' },
-  arriveBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-    background: '#fff7ed',
-    color: '#c2410c',
-    border: '1px solid #fdba74',
-    borderRadius: '12px',
-    padding: '9px 14px',
-    cursor: 'pointer',
-    fontWeight: 700
-  }
-};

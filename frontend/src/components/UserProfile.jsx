@@ -1,16 +1,42 @@
 ﻿import { useState } from 'react';
-import { Award, CheckCircle } from 'lucide-react';
+import { Award, CheckCircle, Lock, Printer, LogOut } from 'lucide-react';
 import { useAuth } from '../providers/AuthProvider';
 import { useLanguage } from '../providers/LanguageProvider';
 
-export default function UserProfile() {
-  const { user, badges, progress, offlinePoints, isOnline, login, register, logout } = useAuth();
+export default function UserProfile({
+  quests = [],
+  progress: propProgress = [],
+  onOpenCertificate = null
+}) {
+  const {
+    user,
+    badges = [],
+    progress: authProgress = [],
+    offlinePoints = 0,
+    isOnline = navigator.onLine,
+    login,
+    register,
+    logout
+  } = useAuth();
   const { t } = useLanguage();
+
   const [isRegister, setIsRegister] = useState(false);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+
+  const activeProgress =
+    Array.isArray(authProgress) && authProgress.length > 0 ? authProgress : propProgress;
+
+  const completedCount = activeProgress.filter((p) => p.status === 'completed').length;
+  const totalQuests = quests.length;
+  const allQuestsCompleted =
+    totalQuests > 0
+      ? quests.every((q) =>
+          activeProgress.some((p) => p.quest_id === q.id && p.status === 'completed')
+        )
+      : Boolean(user?.allQuestsCompleted);
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -30,16 +56,10 @@ export default function UserProfile() {
     return (
       <div className="bq-login-card">
         <div className="bq-login-photo">
-          <img
-            src="/bariquest-logo.png"
-            alt="BariQuest"
-            className="bq-logo"
-          />
+          <img src="/bariquest-logo.png" alt="BariQuest" className="bq-logo" />
           <div>
-            <h2 style={styles.photoTitle}>{t('welcomeTitle') || 'BariQuest'}</h2>
-            <p style={styles.photoSubtitle}>
-              {t('welcomeSubtitle') || 'Basilica trails, lungomare views, and local bites.'}
-            </p>
+            <h2 style={styles.photoTitle}>{t('welcomeTitle')}</h2>
+            <p style={styles.photoSubtitle}>{t('welcomeSubtitle')}</p>
           </div>
         </div>
 
@@ -93,103 +113,230 @@ export default function UserProfile() {
     );
   }
 
+  const displayName = user.username || user.email;
+
   return (
-    <div style={styles.card}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h2 style={{ margin: 0 }}>{user.username}</h2>
-          <span style={{ color: '#64748b' }}>{user.email}</span>
+    <div style={styles.profileWrap}>
+      <div style={styles.profileCard}>
+        <div style={styles.profileHeader}>
+          <div>
+            <h2 style={{ margin: 0, color: '#2b241d' }}>{displayName}</h2>
+            <p style={{ margin: '4px 0 0', color: '#6b5e52', fontSize: '0.9rem' }}>
+              {user.email} • {isOnline ? t('onlineStatus') : t('offlineStatus')}
+            </p>
+          </div>
+          <button type="button" onClick={logout} style={styles.logoutBtn}>
+            <LogOut size={16} />
+            {t('logout')}
+          </button>
         </div>
-        <button onClick={logout} style={styles.logoutBtn}>{t('logout')}</button>
-      </div>
 
-      <div style={styles.pointsBox}>
-        <strong>{user.total_points}</strong> {t('points')}
-      </div>
+        <div style={styles.statsGrid}>
+          <div style={styles.statBox}>
+            <span style={styles.statLabel}>{t('totalXp')}</span>
+            <strong style={styles.statValue}>{user.total_points ?? 0}</strong>
+          </div>
+          <div style={styles.statBox}>
+            <span style={styles.statLabel}>{t('questsCompleted')}</span>
+            <strong style={styles.statValue}>
+              {completedCount} / {totalQuests || '—'}
+            </strong>
+          </div>
+        </div>
 
-      <h3>{t('badges')}</h3>
-      {badges.length === 0 ? (
-        <p style={{ color: '#64748b' }}>{t('questsTab')} • 0 {t('badges')}</p>
-      ) : (
-        <div style={styles.grid}>
-          {badges.map((b) => (
-            <div key={b.id} style={styles.badgeCard}>
-              <Award size={20} color="#0284c7" />
-              <div>
-                <strong>{b.name}</strong>
-                <div style={{ fontSize: '0.85rem', color: '#475569' }}>{b.description}</div>
-              </div>
+        {badges.length > 0 && (
+          <div style={styles.section}>
+            <h3 style={styles.sectionTitle}>{t('badges')}</h3>
+            <div style={styles.badgeGrid}>
+              {badges.map((b) => (
+                <div key={b.id || b.name} style={styles.badgeItem}>
+                  <CheckCircle size={16} color="#1b7f4b" />
+                  <span>{b.name}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
-      <h3>{t('questsTab')}</h3>
-      {progress.length === 0 ? (
-        <p style={{ color: '#64748b' }}>{t('mapTab')}</p>
-      ) : (
-        <ul style={{ paddingLeft: '18px' }}>
-          {progress.map((p) => (
-            <li key={p.quest_id} style={{ marginBottom: '6px' }}>
-              <CheckCircle size={14} color="#16a34a" style={{ marginInlineEnd: '6px' }} />
-              <strong>{p.title}</strong> — {p.status} ({p.score_earned} {t('points')})
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="bq-certificate-section no-print" style={styles.certCard}>
+        <div style={styles.certHeader}>
+          <Award size={24} color={allQuestsCompleted ? '#c05a37' : '#6b5e52'} />
+          <h3 style={{ margin: 0, color: '#2b241d' }}>{t('certificateTitle')}</h3>
+        </div>
+
+        {allQuestsCompleted ? (
+          <div className="bq-certificate-printable" style={styles.certBody}>
+            <p style={{ margin: '8px 0', color: '#3c3228' }}>
+              {t('certificateBody', {
+                name: displayName,
+                points: user.total_points ?? 0
+              })}
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenCertificate?.()}
+              style={styles.printBtn}
+              className="bq-no-print"
+            >
+              <Printer size={16} />
+              {t('printPdf')}
+            </button>
+          </div>
+        ) : (
+          <div style={styles.certLocked}>
+            <Lock size={18} color="#6b5e52" />
+            <span>
+              {t('certificateLocked', {
+                completed: completedCount,
+                total: totalQuests || '?'
+              })}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 const styles = {
-  card: {
-    background: 'rgba(255, 255, 255, 0.96)',
-    border: '1px solid #fed7aa',
-    borderRadius: '20px',
-    padding: '24px',
-    maxWidth: '580px',
-    margin: '0 auto',
-    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.06)'
+  photoTitle: { margin: 0, fontSize: '1.6rem', color: '#2b241d' },
+  photoSubtitle: { margin: '6px 0 0', fontSize: '0.92rem', color: '#6b5e52' },
+  formHeading: { margin: '0 0 12px', color: '#2b241d' },
+  infoBanner: {
+    background: '#fef3c7',
+    color: '#92400e',
+    padding: '8px 12px',
+    borderRadius: '10px',
+    marginBottom: '10px',
+    fontSize: '0.85rem',
+    fontWeight: 600
   },
-  photoTitle: { margin: '0 0 8px', fontSize: '1.5rem', color: '#ffffff' },
-  photoSubtitle: { margin: 0, fontSize: '0.92rem', color: 'rgba(255, 255, 255, 0.9)', lineHeight: 1.5 },
-  formHeading: { margin: '0 0 16px', fontSize: '1.5rem', color: '#0f172a' },
+  error: {
+    background: '#fee2e2',
+    color: '#991b1b',
+    padding: '8px 12px',
+    borderRadius: '10px',
+    marginBottom: '10px',
+    fontSize: '0.85rem',
+    fontWeight: 600
+  },
   input: {
-    display: 'block',
     width: '100%',
-    padding: '12px 14px',
-    marginBottom: '12px',
-    borderRadius: '12px',
-    border: '1px solid #cbd5e1',
-    boxSizing: 'border-box',
-    fontSize: '0.95rem'
+    padding: '10px 12px',
+    marginBottom: '10px',
+    borderRadius: '10px',
+    border: '1px solid #e6dccb',
+    boxSizing: 'border-box'
   },
   primaryBtn: {
     width: '100%',
-    padding: '12px',
-    background: '#ea580c',
+    padding: '10px 14px',
+    background: '#c05a37',
     color: '#fff',
     border: 'none',
-    borderRadius: '12px',
+    borderRadius: '10px',
     fontWeight: 700,
-    fontSize: '1rem',
     cursor: 'pointer'
   },
+  hint: { fontSize: '0.82rem', color: '#6b5e52', marginTop: '10px' },
+  pointsBox: {
+    marginTop: '8px',
+    padding: '8px 10px',
+    background: '#f1ebe1',
+    borderRadius: '10px',
+    fontSize: '0.85rem'
+  },
   linkBtn: {
-    marginTop: '12px',
-    background: 'none',
+    marginTop: '10px',
+    background: 'transparent',
     border: 'none',
-    color: '#0284c7',
-    fontWeight: 600,
+    color: '#c05a37',
+    fontWeight: 700,
     cursor: 'pointer',
-    alignSelf: 'flex-start',
     padding: 0
   },
-  logoutBtn: { background: '#f1f5f9', border: 'none', padding: '8px 12px', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 },
-  error: { background: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: '8px', marginBottom: '12px' },
-  infoBanner: { background: '#fef3c7', color: '#92400e', padding: '8px 12px', borderRadius: '8px', marginBottom: '12px', fontSize: '0.9rem' },
-  hint: { fontSize: '0.82rem', color: '#64748b', marginTop: '10px', marginBottom: 0 },
-  pointsBox: { margin: '14px 0', padding: '12px', background: '#e0f2fe', borderRadius: '10px', fontSize: '1.1rem', color: '#0369a1' },
-  grid: { display: 'flex', flexDirection: 'column', gap: '8px' },
-  badgeCard: { display: 'flex', gap: '10px', alignItems: 'center', padding: '10px', border: '1px solid #e2e8f0', borderRadius: '10px' }
+  profileWrap: { display: 'flex', flexDirection: 'column', gap: '16px' },
+  profileCard: {
+    background: '#ffffff',
+    border: '1px solid #e6dccb',
+    borderRadius: '18px',
+    padding: '20px'
+  },
+  profileHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '12px',
+    flexWrap: 'wrap'
+  },
+  logoutBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    background: '#f1ebe1',
+    border: '1px solid #e6dccb',
+    borderRadius: '10px',
+    padding: '8px 12px',
+    fontWeight: 700,
+    color: '#2b241d',
+    cursor: 'pointer'
+  },
+  statsGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+    gap: '12px',
+    marginTop: '16px'
+  },
+  statBox: {
+    background: '#f8f5f0',
+    border: '1px solid #e6dccb',
+    borderRadius: '12px',
+    padding: '12px'
+  },
+  statLabel: { fontSize: '0.78rem', color: '#6b5e52', display: 'block' },
+  statValue: { fontSize: '1.35rem', color: '#2b241d' },
+  section: { marginTop: '16px' },
+  sectionTitle: { margin: '0 0 8px', fontSize: '1rem', color: '#2b241d' },
+  badgeGrid: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
+  badgeItem: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    background: '#e7f6ee',
+    border: '1px solid #b7e4c7',
+    borderRadius: '999px',
+    padding: '6px 12px',
+    fontSize: '0.84rem',
+    fontWeight: 600,
+    color: '#1b7f4b'
+  },
+  certCard: {
+    background: '#fffdf9',
+    border: '1px solid #e6dccb',
+    borderRadius: '18px',
+    padding: '20px'
+  },
+  certHeader: { display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' },
+  certBody: { marginTop: '8px' },
+  certLocked: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    color: '#6b5e52',
+    fontSize: '0.9rem'
+  },
+  printBtn: {
+    marginTop: '12px',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    background: '#c05a37',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '10px',
+    padding: '10px 16px',
+    fontWeight: 700,
+    cursor: 'pointer'
+  }
 };

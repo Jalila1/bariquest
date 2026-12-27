@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, useCallback } from 'react';
+﻿import { useEffect, useState, useCallback, useRef } from 'react';
 import './App.css';
 import Header from './components/Header';
 import Navigation from './components/Navigation';
@@ -7,6 +7,8 @@ import MapView from './components/MapView';
 import LocationCard from './components/LocationCard';
 import QuizModal from './components/QuizModal';
 import UserProfile from './components/UserProfile';
+import BariGuide from './components/BariGuide';
+import BariCertificate, { printBariCertificatePdf } from './components/BariCertificate';
 import { useGeolocation, haversineMeters } from './hooks/useGeolocation';
 import { useVoiceGuide } from './hooks/useVoiceGuide';
 import { useLanguage } from './providers/LanguageProvider';
@@ -14,6 +16,31 @@ import { useAuth } from './providers/AuthProvider';
 import { playArrival, playWin, playWrong } from './utils/sfx';
 
 const API_BASE = 'http://localhost:5000/api';
+
+const RANK_TIERS = [
+  { min: 2000, key: 'stella', label: 'Stella del Lungomare', emoji: '✨' },
+  { min: 1200, key: 'pasta', label: "Nonno's Pasta Master", emoji: '🍝' },
+  { min: 600, key: 'custode', label: 'Custode di San Nicola', emoji: '⚓' },
+  { min: 300, key: 'chronicler', label: 'Bari Chronicler', emoji: '📜' },
+  { min: 100, key: 'scout', label: 'Vicolo Scout', emoji: '🏘️' },
+  { min: 0, key: 'visitor', label: 'Visitor', emoji: '🧭' },
+];
+
+function getRankInfo(points) {
+  const safe = Number(points || 0);
+  return RANK_TIERS.find((tier) => safe >= tier.min) || RANK_TIERS[RANK_TIERS.length - 1];
+}
+
+function formatDistance(meters) {
+  if (meters === null || meters === undefined || Number.isNaN(Number(meters))) {
+    return '';
+  }
+  const m = Number(meters);
+  if (m >= 1000) {
+    return `${(m / 1000).toFixed(1)} km`;
+  }
+  return `${Math.round(m)} m`;
+}
 
 function getQuestQuestionCount(quest) {
   if (!quest) return 0;
@@ -36,8 +63,13 @@ export default function App() {
   const { user: authUser, progress: authProgress, refreshProfile } = useAuth();
   const voice = useVoiceGuide(lang);
 
+  const certificateRef = useRef(null);
+  const prevRankKeyRef = useRef(null);
+  const prevAuthUserIdRef = useRef(null);
+
   const [showWelcome, setShowWelcome] = useState(true);
   const [activeTab, setActiveTab] = useState('map');
+  const [showCertificate, setShowCertificate] = useState(false);
   const [pois, setPois] = useState([]);
   const [quests, setQuests] = useState([]);
   const [progress, setProgress] = useState([]);
@@ -47,19 +79,11 @@ export default function App() {
   const [activeQuiz, setActiveQuiz] = useState(null);
   const [justArrivedPoiId, setJustArrivedPoiId] = useState(null);
   const [arrivalToast, setArrivalToast] = useState('');
-  const [sfxMuted, setSfxMuted] = useState(
-    () => localStorage.getItem('bq_sfx_muted') === '1'
-  );
+  const [rankUpToast, setRankUpToast] = useState('');
+  const [rankPop, setRankPop] = useState(false);
+  const sfxMuted = localStorage.getItem('bq_sfx_muted') === '1';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const toggleMute = () => {
-    setSfxMuted((prev) => {
-      const next = !prev;
-      localStorage.setItem('bq_sfx_muted', next ? '1' : '0');
-      return next;
-    });
-  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -93,8 +117,22 @@ export default function App() {
     loadData();
   }, [loadData]);
 
+  // Reset certificate & stale progress when switching accounts
   useEffect(() => {
-    if (Array.isArray(authProgress) && authProgress.length > 0) {
+    const currentId = authUser?.id ?? authUser?.email ?? null;
+    if (prevAuthUserIdRef.current !== currentId) {
+      prevAuthUserIdRef.current = currentId;
+      setShowCertificate(false);
+      setRankUpToast('');
+      prevRankKeyRef.current = null;
+      if (!authUser) {
+        setProgress([]);
+      }
+    }
+  }, [authUser]);
+
+  useEffect(() => {
+    if (Array.isArray(authProgress)) {
       setProgress(authProgress);
     }
   }, [authProgress]);
@@ -109,16 +147,124 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [justArrivedPoiId, pois, sfxMuted]);
 
-  const handleEnterPoi = useCallback(
-    (poi) => {
-      if (!poi) return;
-      setSelectedPoi(poi);
-      setJustArrivedPoiId(poi.id);
-    },
-    []
-  );
+  const handleEnterPoi = useCallback((poi) => {
+    if (!poi) return;
+    setSelectedPoi(poi);
+    setJustArrivedPoiId(poi.id);
+  }, []);
 
   const { position, simulateMoveTo } = useGeolocation(pois, handleEnterPoi);
+
+  const localPoints = progress.reduce(
+    (sum, p) => sum + Number(p.points_earned || 0),
+    0
+  );
+  const totalPoints =
+    typeof authUser?.total_points === 'number'
+      ? authUser.total_points
+      : typeof user?.total_points === 'number'
+        ? user.total_points
+        : localPoints;
+
+  const getQuestPct = useCallback(
+    (quest) => {
+      if (!quest) return 0;
+      const totalQ = Math.max(1, getQuestQuestionCount(quest));
+      const row = progress.find((p) => p.quest_id === quest.id);
+      if (!row) return 0;
+
+      if (typeof row.answered_count === 'number') {
+        const denom = Math.max(1, Number(row.total_questions || totalQ));
+        return Math.min(100, Math.round((Number(row.answered_count) / denom) * 100));
+      }
+      if (Array.isArray(row.completed_questions)) {
+        return Math.min(100, Math.round((row.completed_questions.length / totalQ) * 100));
+      }
+      return row.status === 'completed' ? 100 : 0;
+    },
+    [progress]
+  );
+
+  const completedQuestIds = new Set(
+    quests.filter((q) => getQuestPct(q) >= 100).map((q) => q.id)
+  );
+  const completedCount = completedQuestIds.size;
+  const totalQuests = quests.length;
+  const xpPct = totalQuests > 0 ? Math.round((completedCount / totalQuests) * 100) : 0;
+
+  // Certificate requires full campaign completion OR 600+ points
+  const hasCompletedCampaign = totalQuests > 0 && completedCount >= totalQuests;
+  const isCertificateUnlocked = hasCompletedCampaign || totalPoints >= 600;
+
+  useEffect(() => {
+    if (!isCertificateUnlocked && showCertificate) {
+      setShowCertificate(false);
+    }
+  }, [isCertificateUnlocked, showCertificate]);
+
+  const rankInfo = getRankInfo(totalPoints);
+  const rank = rankInfo.label;
+
+  useEffect(() => {
+    const prevKey = prevRankKeyRef.current;
+    if (prevKey && prevKey !== rankInfo.key) {
+      const prevIdx = RANK_TIERS.findIndex((tItem) => tItem.key === prevKey);
+      const nextIdx = RANK_TIERS.findIndex((tItem) => tItem.key === rankInfo.key);
+      if (nextIdx !== -1 && prevIdx !== -1 && nextIdx < prevIdx) {
+        setRankUpToast(`${rankInfo.emoji} Rank up! You are now ${rankInfo.label}`);
+        setRankPop(true);
+        const popTimer = setTimeout(() => setRankPop(false), 700);
+        const toastTimer = setTimeout(() => setRankUpToast(''), 4500);
+        prevRankKeyRef.current = rankInfo.key;
+        return () => {
+          clearTimeout(popTimer);
+          clearTimeout(toastTimer);
+        };
+      }
+    }
+    prevRankKeyRef.current = rankInfo.key;
+  }, [rankInfo.key, rankInfo.label, rankInfo.emoji]);
+
+  const activeUser = authUser || user;
+  const certificateUserName =
+    activeUser?.name || activeUser?.email?.split('@')[0] || 'Explorer';
+
+  const handleOpenCertificate = useCallback(() => {
+    if (!isCertificateUnlocked) {
+      setShowCertificate(false);
+      setError(`Complete all ${totalQuests || 10} stamps (or earn 600 pts) to unlock your certificate.`);
+      return;
+    }
+    setError('');
+    setShowCertificate(true);
+    setTimeout(() => {
+      document.getElementById('bari-certificate-section')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+    }, 60);
+  }, [isCertificateUnlocked, totalQuests]);
+
+  const handlePrintCertificateFromProfile = useCallback(() => {
+    if (!isCertificateUnlocked) {
+      setShowCertificate(false);
+      setError(`Complete all ${totalQuests || 10} stamps (or earn 600 pts) to unlock your certificate.`);
+      return;
+    }
+    setError('');
+    setShowCertificate(true);
+    if (certificateRef.current?.printPdf) {
+      certificateRef.current.printPdf();
+      return;
+    }
+    printBariCertificatePdf({
+      userName: certificateUserName,
+      totalPoints,
+      completedCount,
+      totalQuests,
+      rank,
+    });
+  }, [isCertificateUnlocked, totalQuests, certificateUserName, totalPoints, completedCount, rank]);
 
   const handleOpenStory = useCallback(
     (poi) => {
@@ -187,6 +333,7 @@ export default function App() {
       const qTotal = Math.max(1, Number(totalQuestions || getQuestQuestionCount(quest) || 1));
       const qDone = Math.max(0, Number(correctCount || 0));
       const isFullMastery = qDone >= qTotal;
+      const resolvedEarned = Number(earnedPoints ?? 0);
 
       setProgress((prev) => {
         const existingIdx = prev.findIndex((p) => p.quest_id === quest.id);
@@ -195,7 +342,7 @@ export default function App() {
           status: isFullMastery ? 'completed' : 'in_progress',
           answered_count: qDone,
           total_questions: qTotal,
-          points_earned: earnedPoints ?? 0
+          points_earned: resolvedEarned
         };
         if (existingIdx >= 0) {
           const updated = [...prev];
@@ -215,7 +362,8 @@ export default function App() {
 
       return {
         correct: passed,
-        points_earned: earnedPoints ?? 0,
+        pointsEarned: resolvedEarned,
+        points_earned: resolvedEarned,
         totalPoints: backendTotalPoints,
         message: isFullMastery
           ? `Bravissimo! ${qDone}/${qTotal} correct!`
@@ -225,66 +373,23 @@ export default function App() {
     [sfxMuted, refreshProfile]
   );
 
-  const getQuestPct = useCallback(
-    (quest) => {
-      if (!quest) return 0;
-      const totalQ = Math.max(1, getQuestQuestionCount(quest));
-      const row = progress.find((p) => p.quest_id === quest.id);
-      if (!row) return 0;
-
-      if (typeof row.answered_count === 'number') {
-        const denom = Math.max(1, Number(row.total_questions || totalQ));
-        return Math.min(100, Math.round((Number(row.answered_count) / denom) * 100));
-      }
-      if (Array.isArray(row.completed_questions)) {
-        return Math.min(100, Math.round((row.completed_questions.length / totalQ) * 100));
-      }
-      return row.status === 'completed' ? 100 : 0;
-    },
-    [progress]
-  );
-
-  const completedQuestIds = new Set(
-    quests.filter((q) => getQuestPct(q) >= 100).map((q) => q.id)
-  );
-
-  const localPoints = progress.reduce(
-    (sum, p) => sum + Number(p.points_earned || 0),
-    0
-  );
-  const totalPoints =
-    typeof authUser?.total_points === 'number'
-      ? authUser.total_points
-      : typeof user?.total_points === 'number'
-        ? user.total_points
-        : localPoints;
-
-  const completedCount = completedQuestIds.size;
-  const totalQuests = quests.length;
-  const xpPct = totalQuests > 0 ? Math.round((completedCount / totalQuests) * 100) : 0;
-
-  const rank =
-    totalPoints >= 600
-      ? 'Custode di San Nicola'
-      : totalPoints >= 300
-        ? 'Bari Chronicler'
-        : totalPoints >= 100
-          ? 'Vicolo Scout'
-          : 'Visitor';
+  const poisWithDistance = pois.map((p) => ({
+    ...p,
+    distanceMeters: position
+      ? haversineMeters(
+          position.latitude,
+          position.longitude,
+          p.latitude,
+          p.longitude
+        )
+      : null
+  }));
 
   const nearestPoi =
-    position && pois.length > 0
-      ? pois
-          .map((p) => ({
-            ...p,
-            dist: haversineMeters(
-              position.latitude,
-              position.longitude,
-              p.latitude,
-              p.longitude
-            )
-          }))
-          .sort((a, b) => a.dist - b.dist)[0]
+    position && poisWithDistance.length > 0
+      ? [...poisWithDistance]
+          .filter((p) => p.distanceMeters !== null)
+          .sort((a, b) => a.distanceMeters - b.distanceMeters)[0] || null
       : null;
 
   const selectedQuest = selectedPoi
@@ -329,8 +434,15 @@ export default function App() {
 
         <div className="bq-hud">
           <div className="bq-hud-rank">
-            <span className="bq-hud-badge">{rank}</span>
-            <span>{totalPoints} XP</span>
+            <span
+              className={`bq-hud-badge bq-rank--${rankInfo.key} ${rankPop ? 'is-rank-up' : ''}`}
+            >
+              <span className="bq-rank-emoji" aria-hidden="true">
+                {rankInfo.emoji}
+              </span>
+              {rankInfo.label}
+            </span>
+            <span>{totalPoints} pts</span>
           </div>
 
           <div className="bq-xp-wrap">
@@ -346,16 +458,56 @@ export default function App() {
           </div>
 
           <div className="bq-hud-stats">
-            {nearestPoi && (
-              <span>
-                Nearest: <bdi>{nearestPoi.name}</bdi> ({Math.round(nearestPoi.dist)}m)
+            {nearestPoi && Number(nearestPoi.distanceMeters) <= 50000 && (
+              <span className="bq-hud-nearest">
+                Nearest: <bdi>{nearestPoi.name}</bdi> ({formatDistance(nearestPoi.distanceMeters)})
               </span>
             )}
-            <button type="button" className="bq-sfx-btn" onClick={toggleMute}>
-              {sfxMuted ? 'SFX Off' : 'SFX On'}
+            <button
+              type="button"
+              className={`bq-sfx-btn ${activeTab === 'guide' ? 'bq-sfx-btn--primary' : ''}`}
+              onClick={() => setActiveTab(activeTab === 'guide' ? 'map' : 'guide')}
+            >
+              {activeTab === 'guide' ? 'Back to Map' : 'Food & Guide'}
             </button>
+            {isCertificateUnlocked && (
+              <button
+                type="button"
+                className="bq-sfx-btn bq-sfx-btn--teal"
+                onClick={() =>
+                  showCertificate ? setShowCertificate(false) : handleOpenCertificate()
+                }
+              >
+                {showCertificate ? 'Hide Certificate' : 'Certificate'}
+              </button>
+            )}
           </div>
         </div>
+
+        {rankUpToast && (
+          <div className="bq-rank-toast">
+            <span>{rankUpToast}</span>
+            <button
+              type="button"
+              className="bq-sfx-btn"
+              onClick={() => setRankUpToast('')}
+            >
+              OK
+            </button>
+          </div>
+        )}
+
+        {showCertificate && isCertificateUnlocked && (
+          <BariCertificate
+            ref={certificateRef}
+            userName={certificateUserName}
+            totalPoints={totalPoints}
+            completedCount={completedCount}
+            totalQuests={totalQuests}
+            rank={rank}
+            onClose={() => setShowCertificate(false)}
+          />
+        )}
 
         {arrivalToast && (
           <div className="bq-arrival-toast">
@@ -389,7 +541,7 @@ export default function App() {
             />
 
             <div className="bq-node-grid">
-              {pois.map((poi) => {
+              {poisWithDistance.map((poi) => {
                 const isSelected = selectedPoi?.id === poi.id;
                 const poiQuests = quests.filter((q) => q.poi_id === poi.id);
                 const pct =
@@ -400,16 +552,6 @@ export default function App() {
                       )
                     : 0;
                 const isStamped = poiQuests.length > 0 && pct >= 100;
-                const distMeters = position
-                  ? Math.round(
-                      haversineMeters(
-                        position.latitude,
-                        position.longitude,
-                        poi.latitude,
-                        poi.longitude
-                      )
-                    )
-                  : null;
 
                 return (
                   <button
@@ -423,12 +565,12 @@ export default function App() {
                       isStamped ? 'is-stamped' : ''
                     }`}
                   >
-                    <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a' }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#2b241d' }}>
                       <bdi>{poi.name}</bdi>
                     </div>
-                    {distMeters !== null && (
-                      <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
-                        {distMeters} m away
+                    {poi.distanceMeters !== null && (
+                      <div style={{ fontSize: '0.78rem', color: '#6b5e52', marginTop: '2px' }}>
+                        {formatDistance(poi.distanceMeters)} away
                       </div>
                     )}
                     <div
@@ -447,7 +589,7 @@ export default function App() {
                       >
                         {isStamped ? 'STAMPED' : isSelected ? 'ACTIVE' : 'EXPLORE'}
                       </span>
-                      <span style={{ fontSize: '0.76rem', fontWeight: 800, color: '#475569' }}>
+                      <span style={{ fontSize: '0.76rem', fontWeight: 800, color: '#6b5e52' }}>
                         {pct}%
                       </span>
                     </div>
@@ -481,14 +623,14 @@ export default function App() {
           <div>
             <div className="bq-mission-header">
               <div>
-                <strong style={{ fontSize: '1.05rem', color: '#0f172a' }}>
+                <strong style={{ fontSize: '1.05rem', color: '#2b241d' }}>
                   Bari Campaign Board
                 </strong>
-                <div style={{ fontSize: '0.85rem', color: '#475569' }}>
+                <div style={{ fontSize: '0.85rem', color: '#6b5e52' }}>
                   {completedCount} of {totalQuests} missions stamped
                 </div>
               </div>
-              <span className="bq-xp-pill">{totalPoints} Total XP</span>
+              <span className="bq-xp-pill">{totalPoints} Total pts</span>
             </div>
 
             {quests.map((quest) => {
@@ -502,18 +644,18 @@ export default function App() {
                 >
                   <div style={{ flex: '1 1 260px' }}>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span className="bq-xp-pill">+{quest.points} XP</span>
+                      <span className="bq-xp-pill">+{quest.points} pts</span>
                       <span className={`bq-node-tag ${done ? 'stamped' : 'active'}`}>
                         {done ? 'STAMPED • 100%' : `${pct}% DONE`}
                       </span>
-                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#c2410c' }}>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#c05a37' }}>
                         {poi?.name || t('questPlaceTag')}
                       </span>
                     </div>
-                    <h3 style={{ margin: '6px 0 4px', fontSize: '1.08rem', color: '#0f172a' }}>
+                    <h3 style={{ margin: '6px 0 4px', fontSize: '1.08rem', color: '#2b241d' }}>
                       <bdi>{quest.title}</bdi>
                     </h3>
-                    <p style={{ margin: 0, color: '#475569', fontSize: '0.9rem' }}>
+                    <p style={{ margin: 0, color: '#6b5e52', fontSize: '0.9rem' }}>
                       <bdi>{quest.description}</bdi>
                     </p>
                   </div>
@@ -522,7 +664,7 @@ export default function App() {
                     className="bq-btn-game"
                     onClick={() => handleOpenQuiz(quest, poi)}
                     style={{
-                      background: done ? '#16a34a' : '#ea580c',
+                      background: done ? '#1b7f4b' : '#c05a37',
                       color: '#fff',
                       padding: '10px 16px'
                     }}
@@ -535,13 +677,21 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'guide' && (
+          <BariGuide
+            userLocation={position}
+            onBack={() => setActiveTab('map')}
+          />
+        )}
+
         {activeTab === 'profile' && (
           <UserProfile
-            user={authUser || user}
+            user={activeUser}
             onLogin={setUser}
             progress={progress}
             quests={quests}
             pois={pois}
+            onOpenCertificate={handlePrintCertificateFromProfile}
           />
         )}
       </main>
