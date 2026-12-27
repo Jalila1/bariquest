@@ -1,19 +1,21 @@
 ﻿import { useState } from 'react';
-import { Award, CheckCircle, Lock, Printer, LogOut } from 'lucide-react';
+import { Award, CheckCircle, Lock, Printer, LogOut, Compass } from 'lucide-react';
 import { useAuth } from '../providers/AuthProvider';
 import { useLanguage } from '../providers/LanguageProvider';
 
 export default function UserProfile({
   quests = [],
   progress: propProgress = [],
-  onOpenCertificate = null
+  onOpenCertificate = null,
+  onLogin = null
 }) {
   const {
     user,
     badges = [],
     progress: authProgress = [],
     offlinePoints = 0,
-    isOnline = navigator.onLine,
+    isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true,
+    loading = false,
     login,
     register,
     logout
@@ -25,6 +27,7 @@ export default function UserProfile({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [logoBroken, setLogoBroken] = useState(false);
 
   const activeProgress =
     Array.isArray(authProgress) && authProgress.length > 0 ? authProgress : propProgress;
@@ -42,13 +45,25 @@ export default function UserProfile({
     e.preventDefault();
     setError('');
     try {
+      let authData = null;
       if (isRegister) {
-        await register(username, email, password);
+        authData = await register({
+          username: username.trim(),
+          email: email.trim(),
+          password
+        });
       } else {
-        await login(email, password);
+        authData = await login({
+          email: email.trim(),
+          password
+        });
+      }
+      const nextUser = authData?.user || authData;
+      if (nextUser && typeof nextUser === 'object') {
+        onLogin?.(nextUser);
       }
     } catch (err) {
-      setError(err.message);
+      setError(err?.message || 'Authentication failed.');
     }
   };
 
@@ -56,7 +71,19 @@ export default function UserProfile({
     return (
       <div className="bq-login-card">
         <div className="bq-login-photo">
-          <img src="/bariquest-logo.png" alt="BariQuest" className="bq-logo" />
+          <div style={styles.logoTile} aria-hidden="true">
+            {!logoBroken ? (
+              <img
+                src="/bariquest-logo.png"
+                alt="BariQuest"
+                className="bq-logo"
+                style={styles.logoImg}
+                onError={() => setLogoBroken(true)}
+              />
+            ) : (
+              <Compass size={28} color="#c05a37" />
+            )}
+          </div>
           <div>
             <h2 style={styles.photoTitle}>{t('welcomeTitle')}</h2>
             <p style={styles.photoSubtitle}>{t('welcomeSubtitle')}</p>
@@ -92,8 +119,8 @@ export default function UserProfile({
             required
             style={styles.input}
           />
-          <button type="submit" style={styles.primaryBtn}>
-            {isRegister ? t('register') : t('login')}
+          <button type="submit" disabled={loading} style={styles.primaryBtn}>
+            {loading ? '...' : isRegister ? t('register') : t('login')}
           </button>
           <p style={styles.hint}>{t('loginRequiredForSync')}</p>
           {offlinePoints > 0 && (
@@ -103,7 +130,10 @@ export default function UserProfile({
           )}
           <button
             type="button"
-            onClick={() => setIsRegister(!isRegister)}
+            onClick={() => {
+              setError('');
+              setIsRegister(!isRegister);
+            }}
             style={styles.linkBtn}
           >
             {isRegister ? t('login') : t('register')}
@@ -119,11 +149,25 @@ export default function UserProfile({
     <div style={styles.profileWrap}>
       <div style={styles.profileCard}>
         <div style={styles.profileHeader}>
-          <div>
-            <h2 style={{ margin: 0, color: '#2b241d' }}>{displayName}</h2>
-            <p style={{ margin: '4px 0 0', color: '#6b5e52', fontSize: '0.9rem' }}>
-              {user.email} • {isOnline ? t('onlineStatus') : t('offlineStatus')}
-            </p>
+          <div style={styles.identityRow}>
+            <div style={styles.avatarBadge} aria-hidden="true">
+              {!logoBroken ? (
+                <img
+                  src="/bariquest-logo.png"
+                  alt=""
+                  style={styles.avatarImg}
+                  onError={() => setLogoBroken(true)}
+                />
+              ) : (
+                <Compass size={20} color="#c05a37" />
+              )}
+            </div>
+            <div>
+              <h2 style={{ margin: 0, color: '#2b241d' }}>{displayName}</h2>
+              <p style={{ margin: '4px 0 0', color: '#6b5e52', fontSize: '0.9rem' }}>
+                {user.email} • {isOnline ? t('onlineStatus') : t('offlineStatus')}
+              </p>
+            </div>
           </div>
           <button type="button" onClick={logout} style={styles.logoutBtn}>
             <LogOut size={16} />
@@ -200,6 +244,45 @@ export default function UserProfile({
 }
 
 const styles = {
+  logoTile: {
+    width: '60px',
+    height: '60px',
+    borderRadius: '16px',
+    background: '#fff7ed',
+    border: '1px solid #fed7aa',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    overflow: 'hidden'
+  },
+  logoImg: {
+    width: '44px',
+    height: '44px',
+    objectFit: 'contain'
+  },
+  identityRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px'
+  },
+  avatarBadge: {
+    width: '44px',
+    height: '44px',
+    borderRadius: '14px',
+    background: '#fff7ed',
+    border: '1px solid #fed7aa',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    overflow: 'hidden'
+  },
+  avatarImg: {
+    width: '32px',
+    height: '32px',
+    objectFit: 'contain'
+  },
   photoTitle: { margin: 0, fontSize: '1.6rem', color: '#2b241d' },
   photoSubtitle: { margin: '6px 0 0', fontSize: '0.92rem', color: '#6b5e52' },
   formHeading: { margin: '0 0 12px', color: '#2b241d' },

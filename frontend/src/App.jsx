@@ -16,19 +16,24 @@ import { useAuth } from './providers/AuthProvider';
 import { playArrival, playWin, playWrong } from './utils/sfx';
 
 const API_BASE = 'http://localhost:5000/api';
+const POINTS_PER_QUESTION = 5;
 
 const RANK_TIERS = [
-  { min: 2000, key: 'stella', label: 'Stella del Lungomare', emoji: '✨' },
-  { min: 1200, key: 'pasta', label: "Nonno's Pasta Master", emoji: '🍝' },
-  { min: 600, key: 'custode', label: 'Custode di San Nicola', emoji: '⚓' },
-  { min: 300, key: 'chronicler', label: 'Bari Chronicler', emoji: '📜' },
-  { min: 100, key: 'scout', label: 'Vicolo Scout', emoji: '🏘️' },
-  { min: 0, key: 'visitor', label: 'Visitor', emoji: '🧭' },
+  { ratio: 1.0, key: 'stella', label: 'Stella del Lungomare', emoji: '✨' },
+  { ratio: 0.85, key: 'pasta', label: "Nonno's Pasta Master", emoji: '🍝' },
+  { ratio: 0.65, key: 'custode', label: 'Custode di San Nicola', emoji: '⚓' },
+  { ratio: 0.4, key: 'chronicler', label: 'Bari Chronicler', emoji: '📜' },
+  { ratio: 0.2, key: 'scout', label: 'Vicolo Scout', emoji: '🏘️' },
+  { ratio: 0, key: 'visitor', label: 'Visitor', emoji: '🧭' },
 ];
 
-function getRankInfo(points) {
+function getRankInfo(points, maxGamePoints) {
   const safe = Number(points || 0);
-  return RANK_TIERS.find((tier) => safe >= tier.min) || RANK_TIERS[RANK_TIERS.length - 1];
+  const cap = Math.max(POINTS_PER_QUESTION, Number(maxGamePoints || 0));
+  return (
+    RANK_TIERS.find((tier) => safe >= Math.ceil(cap * tier.ratio)) ||
+    RANK_TIERS[RANK_TIERS.length - 1]
+  );
 }
 
 function formatDistance(meters) {
@@ -60,7 +65,12 @@ function getQuestQuestionCount(quest) {
 
 export default function App() {
   const { lang, t } = useLanguage();
-  const { user: authUser, progress: authProgress, refreshProfile } = useAuth();
+  const {
+    user: authUser,
+    setUser: setAuthUser,
+    progress: authProgress,
+    refreshProfile
+  } = useAuth();
   const voice = useVoiceGuide(lang);
 
   const certificateRef = useRef(null);
@@ -84,6 +94,15 @@ export default function App() {
   const sfxMuted = localStorage.getItem('bq_sfx_muted') === '1';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const syncUserPatch = useCallback(
+    (patch) => {
+      if (!patch) return;
+      setUser((prev) => (prev ? { ...prev, ...patch } : { ...patch }));
+      setAuthUser?.((prev) => (prev ? { ...prev, ...patch } : { ...patch }));
+    },
+    [setAuthUser]
+  );
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -166,6 +185,19 @@ export default function App() {
         ? user.total_points
         : localPoints;
 
+  const totalQuestionsInCampaign = quests.reduce(
+    (sum, q) => sum + Math.max(1, getQuestQuestionCount(q)),
+    0
+  );
+  const maxGamePoints = Math.max(
+    POINTS_PER_QUESTION,
+    totalQuestionsInCampaign * POINTS_PER_QUESTION
+  );
+  const certificatePointThreshold = Math.max(
+    POINTS_PER_QUESTION,
+    Math.ceil(maxGamePoints * 0.6)
+  );
+
   const getQuestPct = useCallback(
     (quest) => {
       if (!quest) return 0;
@@ -192,9 +224,10 @@ export default function App() {
   const totalQuests = quests.length;
   const xpPct = totalQuests > 0 ? Math.round((completedCount / totalQuests) * 100) : 0;
 
-  // Certificate requires full campaign completion OR 600+ points
+  // Certificate requires full campaign completion OR 60% of the 5-pt/question cap
   const hasCompletedCampaign = totalQuests > 0 && completedCount >= totalQuests;
-  const isCertificateUnlocked = hasCompletedCampaign || totalPoints >= 600;
+  const isCertificateUnlocked =
+    hasCompletedCampaign || totalPoints >= certificatePointThreshold;
 
   useEffect(() => {
     if (!isCertificateUnlocked && showCertificate) {
@@ -202,7 +235,7 @@ export default function App() {
     }
   }, [isCertificateUnlocked, showCertificate]);
 
-  const rankInfo = getRankInfo(totalPoints);
+  const rankInfo = getRankInfo(totalPoints, maxGamePoints);
   const rank = rankInfo.label;
 
   useEffect(() => {
@@ -232,7 +265,9 @@ export default function App() {
   const handleOpenCertificate = useCallback(() => {
     if (!isCertificateUnlocked) {
       setShowCertificate(false);
-      setError(`Complete all ${totalQuests || 10} stamps (or earn 600 pts) to unlock your certificate.`);
+      setError(
+        `Complete all ${totalQuests || 10} stamps (or earn ${certificatePointThreshold} pts) to unlock your certificate.`
+      );
       return;
     }
     setError('');
@@ -243,12 +278,14 @@ export default function App() {
         block: 'start'
       });
     }, 60);
-  }, [isCertificateUnlocked, totalQuests]);
+  }, [isCertificateUnlocked, totalQuests, certificatePointThreshold]);
 
   const handlePrintCertificateFromProfile = useCallback(() => {
     if (!isCertificateUnlocked) {
       setShowCertificate(false);
-      setError(`Complete all ${totalQuests || 10} stamps (or earn 600 pts) to unlock your certificate.`);
+      setError(
+        `Complete all ${totalQuests || 10} stamps (or earn ${certificatePointThreshold} pts) to unlock your certificate.`
+      );
       return;
     }
     setError('');
@@ -264,7 +301,15 @@ export default function App() {
       totalQuests,
       rank,
     });
-  }, [isCertificateUnlocked, totalQuests, certificateUserName, totalPoints, completedCount, rank]);
+  }, [
+    isCertificateUnlocked,
+    totalQuests,
+    certificatePointThreshold,
+    certificateUserName,
+    totalPoints,
+    completedCount,
+    rank
+  ]);
 
   const handleOpenStory = useCallback(
     (poi) => {
@@ -353,9 +398,7 @@ export default function App() {
       });
 
       if (typeof backendTotalPoints === 'number') {
-        setUser((prev) =>
-          prev ? { ...prev, total_points: backendTotalPoints } : prev
-        );
+        syncUserPatch({ total_points: backendTotalPoints });
       }
 
       await refreshProfile?.();
@@ -370,7 +413,7 @@ export default function App() {
           : `Saved ${qDone}/${qTotal} (${Math.round((qDone / qTotal) * 100)}%).`
       };
     },
-    [sfxMuted, refreshProfile]
+    [sfxMuted, refreshProfile, syncUserPatch]
   );
 
   const poisWithDistance = pois.map((p) => ({
@@ -442,7 +485,9 @@ export default function App() {
               </span>
               {rankInfo.label}
             </span>
-            <span>{totalPoints} pts</span>
+            <span>
+              {totalPoints} / {maxGamePoints} pts
+            </span>
           </div>
 
           <div className="bq-xp-wrap">
@@ -630,13 +675,17 @@ export default function App() {
                   {completedCount} of {totalQuests} missions stamped
                 </div>
               </div>
-              <span className="bq-xp-pill">{totalPoints} Total pts</span>
+              <span className="bq-xp-pill">
+                {totalPoints} / {maxGamePoints} Total pts
+              </span>
             </div>
 
             {quests.map((quest) => {
               const poi = pois.find((p) => p.id === quest.poi_id);
               const pct = getQuestPct(quest);
               const done = pct >= 100;
+              const questMaxPoints =
+                Math.max(1, getQuestQuestionCount(quest)) * POINTS_PER_QUESTION;
               return (
                 <div
                   key={quest.id}
@@ -644,7 +693,7 @@ export default function App() {
                 >
                   <div style={{ flex: '1 1 260px' }}>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span className="bq-xp-pill">+{quest.points} pts</span>
+                      <span className="bq-xp-pill">+{questMaxPoints} pts</span>
                       <span className={`bq-node-tag ${done ? 'stamped' : 'active'}`}>
                         {done ? 'STAMPED • 100%' : `${pct}% DONE`}
                       </span>
@@ -687,7 +736,10 @@ export default function App() {
         {activeTab === 'profile' && (
           <UserProfile
             user={activeUser}
-            onLogin={setUser}
+            onLogin={(loggedInUser) => {
+              setUser(loggedInUser);
+              setAuthUser?.(loggedInUser);
+            }}
             progress={progress}
             quests={quests}
             pois={pois}
@@ -704,7 +756,7 @@ export default function App() {
           onClose={handleCloseQuiz}
           onComplete={handleQuizComplete}
           onUserSync={async (patch) => {
-            setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+            syncUserPatch(patch);
             await refreshProfile?.();
           }}
         />

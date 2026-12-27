@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import {
   X,
   CheckCircle2,
@@ -9,23 +9,26 @@ import {
   ChevronRight,
   Award,
   Lightbulb,
-  UtensilsCrossed
+  UtensilsCrossed,
+  RotateCcw
 } from 'lucide-react';
 import { useLanguage } from '../providers/LanguageProvider';
 import { api } from '../services/api';
+
+const POINTS_PER_QUESTION = 5;
 
 function normalizeQuestions(quest) {
   if (!quest) return [];
 
   if (Array.isArray(quest.questions) && quest.questions.length > 0) {
-    return quest.questions;
+    return quest.questions.map((q) => ({ ...q, points: POINTS_PER_QUESTION }));
   }
 
   if (typeof quest.questions_json === 'string' && quest.questions_json.trim()) {
     try {
       const parsed = JSON.parse(quest.questions_json);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        return parsed.map((q) => ({ ...q, points: POINTS_PER_QUESTION }));
       }
     } catch {
       // Fall back to single-question fields below
@@ -46,7 +49,7 @@ function normalizeQuestions(quest) {
       question: quest.question,
       options: Array.isArray(fallbackOptions) ? fallbackOptions : [],
       correct_option_index: Number(quest.correct_option_index ?? 0),
-      points: Number(quest.points ?? 100)
+      points: POINTS_PER_QUESTION
     }
   ];
 }
@@ -107,6 +110,7 @@ function shuffleQuestionOptions(questions) {
     return {
       ...q,
       id: q.id ?? qIdx,
+      points: POINTS_PER_QUESTION,
       options: indexed.map((item) => item.label),
       optionOrigIndices: indexed.map((item) => item.origIdx),
       correct_option_index: shuffledCorrectIndex >= 0 ? shuffledCorrectIndex : 0
@@ -116,6 +120,7 @@ function shuffleQuestionOptions(questions) {
 
 function getAuthToken() {
   return (
+    localStorage.getItem('bq_token') ||
     localStorage.getItem('token') ||
     localStorage.getItem('bariquest_token') ||
     localStorage.getItem('authToken') ||
@@ -125,9 +130,10 @@ function getAuthToken() {
 
 export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync, voice }) {
   const { t, lang } = useLanguage();
-  const rawQuestions = normalizeQuestions(quest);
   const [shuffleNonce, setShuffleNonce] = useState(0);
-  const [questions, setQuestions] = useState(() => shuffleQuestionOptions(rawQuestions));
+  const [questions, setQuestions] = useState(() =>
+    shuffleQuestionOptions(normalizeQuestions(quest))
+  );
   const isPastaQuest =
     (poi?.name || '').toLowerCase().includes('orecchiette') ||
     (quest?.title || '').toLowerCase().includes('orecchiette') ||
@@ -138,19 +144,53 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
   const [questionResults, setQuestionResults] = useState({});
   const [showHint, setShowHint] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [advancing, setAdvancing] = useState(false);
   const [finalResult, setFinalResult] = useState(null);
   const [error, setError] = useState('');
 
+  const timerRef = useRef(null);
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+  const questIdRef = useRef(quest?.id);
+  questIdRef.current = quest?.id;
+
+  const clearPendingTimer = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
   useEffect(() => {
+    clearPendingTimer();
     setQuestions(shuffleQuestionOptions(normalizeQuestions(quest)));
     setCurrentIndex(0);
     setAnswers({});
     setQuestionResults({});
     setShowHint(false);
     setSubmitting(false);
+    setAdvancing(false);
     setFinalResult(null);
     setError('');
   }, [quest?.id, shuffleNonce]);
+
+  useEffect(() => {
+    return () => {
+      clearPendingTimer();
+      voiceRef.current?.stopSpeaking?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        clearPendingTimer();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   if (!quest || questions.length === 0) return null;
 
@@ -158,53 +198,111 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
   const selectedOption = answers[currentIndex];
   const hasAnsweredCurrent = selectedOption !== undefined;
   const isCorrectCurrent =
-    hasAnsweredCurrent && Number(selectedOption) === Number(activeQuestion.correct_option_index);
+    hasAnsweredCurrent &&
+    Number(selectedOption) === Number(activeQuestion.correct_option_index);
 
   const totalQuestions = questions.length;
+  const totalQuestPoints = totalQuestions * POINTS_PER_QUESTION;
   const isLastQuestion = currentIndex === totalQuestions - 1;
-  const allAnswered = questions.every((_, idx) => answers[idx] !== undefined);
+  const allCorrect = questions.every(
+    (q, idx) =>
+      answers[idx] !== undefined &&
+      Number(answers[idx]) === Number(q.correct_option_index)
+  );
   const hintText = getOrecchietteHint(activeQuestion.question, isPastaQuest);
   const nonnaNote = getOrecchietteNonnaNote(activeQuestion.question, isPastaQuest);
 
-  const submitQuestionToBackend = async (qIdx, shuffledOptionIdx) => {
-    const q = questions[qIdx];
+  const submitQuestionToBackend = async (qIdx, shuffledOptionIdx, sourceQuestions) => {
+    const q = sourceQuestions[qIdx];
     const origOptionIndex = Array.isArray(q?.optionOrigIndices)
       ? q.optionOrigIndices[shuffledOptionIdx]
       : shuffledOptionIdx;
     const token = getAuthToken();
+    const activeQuestId = questIdRef.current;
 
-    if (!token || !quest?.id) return null;
+    if (!token || !activeQuestId) return null;
 
     const result = await api.completeQuest(
-      Number(quest.id),
+      Number(activeQuestId),
       Number(origOptionIndex),
       token,
       lang || 'en',
       Number(qIdx),
-      null
+      POINTS_PER_QUESTION
     );
+
+    if (questIdRef.current !== activeQuestId) return null;
 
     setQuestionResults((prev) => ({ ...prev, [qIdx]: result }));
     if (typeof result?.totalPoints === 'number') {
-      onUserSync?.({ total_points: result.totalPoints, allQuestsCompleted: result.allQuestsCompleted });
+      onUserSync?.({
+        total_points: result.totalPoints,
+        allQuestsCompleted: result.allQuestsCompleted
+      });
     }
     return result;
   };
 
-  const handleSelectOption = async (idx) => {
-    if (finalResult || submitting) return;
-    setError('');
-    setAnswers((prev) => ({ ...prev, [currentIndex]: idx }));
+  const restartFromStart = (reasonMessage) => {
+    clearPendingTimer();
+    const activeQuestId = questIdRef.current;
+    setAdvancing(true);
+    timerRef.current = setTimeout(() => {
+      if (questIdRef.current !== activeQuestId) return;
+      setAnswers({});
+      setQuestionResults({});
+      setCurrentIndex(0);
+      setShowHint(false);
+      setFinalResult(null);
+      setAdvancing(false);
+      setError(reasonMessage);
+      setShuffleNonce((n) => n + 1);
+    }, 900);
+  };
 
+  const handleSelectOption = async (idx) => {
+    if (finalResult || submitting || advancing || hasAnsweredCurrent) return;
+
+    const qIdx = currentIndex;
+    const snapshotQuestions = questions;
+    const q = snapshotQuestions[qIdx] || activeQuestion;
+    const isRight = idx === Number(q.correct_option_index);
+
+    clearPendingTimer();
+    setError('');
+    setAnswers((prev) => ({ ...prev, [qIdx]: idx }));
+
+    if (!isRight) {
+      restartFromStart('Not quite — streak reset! Start back at Question 1.');
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      await submitQuestionToBackend(currentIndex, idx);
+      await submitQuestionToBackend(qIdx, idx, snapshotQuestions);
     } catch (err) {
       setError(err?.message || 'Could not save answer to server.');
+    } finally {
+      setSubmitting(false);
+    }
+
+    if (qIdx < totalQuestions - 1) {
+      setAdvancing(true);
+      timerRef.current = setTimeout(() => {
+        if (questIdRef.current !== quest?.id) return;
+        setCurrentIndex(qIdx + 1);
+        setShowHint(false);
+        setAdvancing(false);
+      }, 650);
     }
   };
 
   const handleGoToQuestion = (nextIdx) => {
-    if (nextIdx < 0 || nextIdx >= totalQuestions || submitting) return;
+    if (nextIdx < 0 || nextIdx >= totalQuestions || submitting || advancing) return;
+    if (!finalResult && nextIdx > currentIndex && !isCorrectCurrent) {
+      setError('Answer this question correctly to unlock the next one.');
+      return;
+    }
     setError('');
     setShowHint(false);
     setCurrentIndex(nextIdx);
@@ -216,24 +314,23 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
       return;
     }
 
-    if (!allAnswered) {
-      const missingIdx = questions.findIndex((_, idx) => answers[idx] === undefined);
-      if (missingIdx !== -1) {
-        setCurrentIndex(missingIdx);
+    if (!allCorrect) {
+      const firstWrongIdx = questions.findIndex(
+        (q, idx) =>
+          answers[idx] === undefined ||
+          Number(answers[idx]) !== Number(q.correct_option_index)
+      );
+      if (firstWrongIdx !== -1) {
+        setCurrentIndex(firstWrongIdx);
       }
-      setError(t('selectAnswerFirst') || 'Please answer every question before finishing.');
+      setError('Every question must be answered correctly to finish.');
       return;
     }
 
     setSubmitting(true);
     setError('');
 
-    const totalPoints =
-      questions.reduce((sum, q) => sum + Number(q.points ?? 0), 0) ||
-      Number(quest?.points ?? 100);
-    const correctCount = questions.reduce((acc, q, idx) => {
-      return acc + (Number(answers[idx]) === Number(q.correct_option_index) ? 1 : 0);
-    }, 0);
+    const correctCount = totalQuestions;
     const earnedFromBackend = Object.values(questionResults).reduce(
       (sum, r) => sum + Number(r?.pointsEarned ?? 0),
       0
@@ -242,7 +339,6 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
       (latest, r) => (typeof r?.totalPoints === 'number' ? r.totalPoints : latest),
       null
     );
-    const passed = correctCount > 0;
 
     const origAnswers = questions.map((q, idx) =>
       Array.isArray(q.optionOrigIndices) ? q.optionOrigIndices[answers[idx]] : answers[idx]
@@ -259,7 +355,7 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
         totalQuestions,
         earnedPoints: earnedFromBackend,
         totalPoints: latestTotalPoints,
-        passed
+        passed: true
       });
 
       const resolvedEarned =
@@ -267,27 +363,21 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
           ? response.pointsEarned
           : response?.points_earned ?? earnedFromBackend;
 
-      const resolvedMessage =
-        response?.message ||
-        (correctCount === totalQuestions
-          ? `Perfect score! ${correctCount}/${totalQuestions} correct.`
-          : passed
-            ? `You answered ${correctCount} of ${totalQuestions} correctly.`
-            : `You answered 0 of ${totalQuestions} correctly — review and try again!`);
-
       setFinalResult({
-        correct: response?.correct ?? passed,
+        correct: true,
         correctCount,
         totalQuestions,
         points_earned: resolvedEarned,
         totalPoints: response?.totalPoints ?? latestTotalPoints,
         allQuestsCompleted: Boolean(response?.allQuestsCompleted),
-        message: resolvedMessage
+        message:
+          response?.message ||
+          `Perfect run! All ${totalQuestions}/${totalQuestions} answered correctly.`
       });
     } catch (err) {
       console.error('Quiz completion error:', err);
       setFinalResult({
-        correct: passed,
+        correct: true,
         correctCount,
         totalQuestions,
         points_earned: earnedFromBackend,
@@ -305,24 +395,31 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
         modalBg: 'linear-gradient(180deg, #fffbeb 0%, #ffffff 34%)',
         badgeBg: '#fef3c7',
         badgeColor: '#92400e',
-        accent: '#d97706',
-        accentSoft: '#fffbeb',
-        accentBorder: '#f59e0b'
+        accent: '#d97706'
       }
     : {
         modalBorder: '1px solid #fed7aa',
         modalBg: '#ffffff',
         badgeBg: '#ffedd5',
         badgeColor: '#c2410c',
-        accent: '#ea580c',
-        accentSoft: '#fff7ed',
-        accentBorder: '#fdba74'
+        accent: '#ea580c'
       };
 
   const currentBackendResult = questionResults[currentIndex];
 
   return (
-    <div style={styles.backdrop} role="dialog" aria-modal="true" aria-label={quest.title}>
+    <div
+      style={styles.backdrop}
+      role="dialog"
+      aria-modal="true"
+      aria-label={quest.title}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          clearPendingTimer();
+          onClose?.();
+        }
+      }}
+    >
       <div
         style={{
           ...styles.modal,
@@ -347,7 +444,9 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
                     : poi?.name || t('questPlaceTag')}
                 </bdi>
               </span>
-              <span style={styles.pointsPill}>+{quest.points} pts</span>
+              <span style={styles.pointsPill}>
+                +{totalQuestPoints} pts ({POINTS_PER_QUESTION} / Q)
+              </span>
             </div>
             <h2 style={styles.title}><bdi>{quest.title}</bdi></h2>
             {quest.description && (
@@ -357,7 +456,10 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              clearPendingTimer();
+              onClose?.();
+            }}
             style={styles.closeBtn}
             aria-label="Close quiz"
           >
@@ -389,7 +491,13 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
                   key={idx}
                   type="button"
                   onClick={() => handleGoToQuestion(idx)}
-                  style={{ ...styles.stepPill, ...pillStyle }}
+                  disabled={!finalResult && idx > currentIndex}
+                  style={{
+                    ...styles.stepPill,
+                    ...pillStyle,
+                    cursor: !finalResult && idx > currentIndex ? 'not-allowed' : 'pointer',
+                    opacity: !finalResult && idx > currentIndex ? 0.55 : 1
+                  }}
                 >
                   Q{idx + 1}
                 </button>
@@ -405,7 +513,9 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
         <div style={styles.questionCard}>
           <div style={styles.questionTop}>
             <span style={styles.qLabel}>
-              {isPastaQuest ? `Pasta Bite ${currentIndex + 1}` : `Question ${currentIndex + 1}`}
+              {isPastaQuest
+                ? `Pasta Bite ${currentIndex + 1} • ${POINTS_PER_QUESTION} pts`
+                : `Question ${currentIndex + 1} • ${POINTS_PER_QUESTION} pts`}
             </span>
             <div style={styles.questionTools}>
               {hintText && !hasAnsweredCurrent && !finalResult && (
@@ -447,31 +557,34 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
 
               let optionStyle = styles.optionBtn;
               if (hasAnsweredCurrent) {
-                if (isRightOption) {
+                if (isSelected && isRightOption) {
                   optionStyle = { ...styles.optionBtn, ...styles.optionCorrect };
-                } else if (isSelected) {
+                } else if (isSelected && !isRightOption) {
                   optionStyle = { ...styles.optionBtn, ...styles.optionWrong };
+                } else {
+                  optionStyle = { ...styles.optionBtn, opacity: 0.6 };
                 }
-              } else if (isSelected) {
-                optionStyle = {
-                  ...styles.optionBtn,
-                  borderColor: theme.accent,
-                  background: theme.accentSoft
-                };
               }
 
               return (
                 <button
                   key={idx}
                   type="button"
+                  disabled={hasAnsweredCurrent || submitting || advancing || Boolean(finalResult)}
                   onClick={() => handleSelectOption(idx)}
-                  style={optionStyle}
+                  style={{
+                    ...optionStyle,
+                    cursor:
+                      hasAnsweredCurrent || submitting || advancing || Boolean(finalResult)
+                        ? 'default'
+                        : 'pointer'
+                  }}
                 >
                   <span style={styles.optionLetter}>
                     {String.fromCharCode(65 + idx)}
                   </span>
                   <span style={styles.optionLabel}><bdi>{option}</bdi></span>
-                  {hasAnsweredCurrent && isRightOption && (
+                  {hasAnsweredCurrent && isSelected && isRightOption && (
                     <CheckCircle2 size={18} color="#16a34a" />
                   )}
                   {hasAnsweredCurrent && isSelected && !isRightOption && (
@@ -486,27 +599,32 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
             <div
               style={{
                 ...styles.instantFeedback,
-                background: isCorrectCurrent ? '#dcfce7' : '#fef3c7',
-                color: isCorrectCurrent ? '#166534' : '#92400e'
+                background: isCorrectCurrent ? '#dcfce7' : '#fee2e2',
+                color: isCorrectCurrent ? '#166534' : '#991b1b'
               }}
             >
-              <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {!isCorrectCurrent && <RotateCcw size={15} />}
                 <strong>
                   {isCorrectCurrent
-                    ? isPastaQuest
-                      ? 'Buonissimo! Spot on!'
-                      : 'Correct!'
-                    : 'Not quite — check the highlighted right answer.'}
+                    ? isLastQuestion
+                      ? 'Spot on! Click Finish to complete.'
+                      : isPastaQuest
+                        ? 'Buonissimo! Spot on — moving forward...'
+                        : 'Correct! Moving forward...'
+                    : 'Wrong answer — restarting from Question 1...'}
                 </strong>
-                {typeof currentBackendResult?.pointsEarned === 'number' && (
-                  <div style={styles.nonnaNoteText}>
-                    {currentBackendResult.alreadyAnsweredCorrectly
-                      ? 'Already mastered (+0 pts)'
-                      : `+${currentBackendResult.pointsEarned} pts saved (Total: ${currentBackendResult.totalPoints})`}
-                  </div>
-                )}
-                {nonnaNote && <div style={styles.nonnaNoteText}><bdi>{nonnaNote}</bdi></div>}
               </div>
+              {isCorrectCurrent && typeof currentBackendResult?.pointsEarned === 'number' && (
+                <div style={styles.nonnaNoteText}>
+                  {currentBackendResult.alreadyAnsweredCorrectly
+                    ? 'Already mastered (+0 pts)'
+                    : `+${currentBackendResult.pointsEarned} pts saved (Total: ${currentBackendResult.totalPoints})`}
+                </div>
+              )}
+              {isCorrectCurrent && nonnaNote && (
+                <div style={styles.nonnaNoteText}><bdi>{nonnaNote}</bdi></div>
+              )}
             </div>
           )}
         </div>
@@ -517,15 +635,12 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
           <div
             style={{
               ...styles.resultBox,
-              background: finalResult.correct ? '#ecfdf5' : '#fffbeb',
-              borderColor: finalResult.correct ? '#6ee7b7' : '#fcd34d'
+              background: '#ecfdf5',
+              borderColor: '#6ee7b7'
             }}
           >
             <div style={styles.resultHeader}>
-              <Award
-                size={20}
-                color={finalResult.correct ? '#059669' : '#d97706'}
-              />
+              <Award size={20} color="#059669" />
               <strong><bdi>{finalResult.message}</bdi></strong>
             </div>
             <div style={styles.resultMeta}>
@@ -542,10 +657,10 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
           <button
             type="button"
             onClick={() => handleGoToQuestion(currentIndex - 1)}
-            disabled={currentIndex === 0 || submitting}
+            disabled={!finalResult || currentIndex === 0 || submitting || advancing}
             style={{
               ...styles.navBtn,
-              opacity: currentIndex === 0 || submitting ? 0.45 : 1
+              opacity: !finalResult || currentIndex === 0 || submitting || advancing ? 0.45 : 1
             }}
           >
             <ChevronLeft size={16} />
@@ -557,10 +672,11 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
               <button
                 type="button"
                 onClick={() => handleGoToQuestion(currentIndex + 1)}
-                disabled={submitting}
+                disabled={!isCorrectCurrent || submitting || advancing}
                 style={{
                   ...styles.primaryBtn,
-                  background: theme.accent
+                  background: theme.accent,
+                  opacity: !isCorrectCurrent || submitting || advancing ? 0.45 : 1
                 }}
               >
                 Next
@@ -570,10 +686,10 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
               <button
                 type="button"
                 onClick={handleFinishQuiz}
-                disabled={submitting}
+                disabled={(!allCorrect && !finalResult) || submitting || advancing}
                 style={{
                   ...styles.finishBtn,
-                  opacity: submitting ? 0.7 : 1
+                  opacity: (!allCorrect && !finalResult) || submitting || advancing ? 0.45 : 1
                 }}
               >
                 {submitting ? 'Saving...' : finalResult ? 'Done' : 'Finish'}

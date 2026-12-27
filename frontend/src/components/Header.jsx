@@ -5,6 +5,7 @@ import { useAuth } from '../providers/AuthProvider';
 export default function Header({ onGoWelcome }) {
   const { lang, setLang, languages, t } = useLanguage();
   const { user, isOnline, queuedCount } = useAuth();
+  const pendingCount = Number.isFinite(queuedCount) ? queuedCount : 0;
 
   return (
     <header style={styles.header}>
@@ -47,7 +48,7 @@ export default function Header({ onGoWelcome }) {
           }}
         >
           {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
-          {isOnline ? t('onlineStatus') : `${t('offlineStatus')} (${queuedCount})`}
+          {isOnline ? t('onlineStatus') : `${t('offlineStatus')} (${pendingCount})`}
         </span>
 
         {user && (

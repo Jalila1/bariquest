@@ -2,6 +2,8 @@
 import { questRepository } from '../repositories/questRepository.js';
 import { userRepository } from '../repositories/userRepository.js';
 
+const POINTS_PER_QUESTION = 5;
+
 function normalizeQuestions(row) {
   let parsed = [];
   if (row.questions_json) {
@@ -17,7 +19,7 @@ function normalizeQuestions(row) {
       question: item.question,
       options: Array.isArray(item.options) ? item.options : [],
       correct_option_index: Number(item.correct_option_index ?? 0),
-      points: Number(item.points ?? Math.round((row.points || 100) / parsed.length))
+      points: POINTS_PER_QUESTION
     }));
   }
 
@@ -34,7 +36,7 @@ function normalizeQuestions(row) {
       question: row.question,
       options: fallbackOptions,
       correct_option_index: Number(row.correct_option_index ?? 0),
-      points: Number(row.points || 100)
+      points: POINTS_PER_QUESTION
     }
   ];
 }
@@ -51,6 +53,7 @@ export const questService = {
       });
       return {
         ...rest,
+        points: questions.length * POINTS_PER_QUESTION,
         options: questions[0]?.options || [],
         questions
       };
@@ -70,7 +73,6 @@ export const questService = {
     questId,
     selectedOptionIndex,
     questionIndex = 0,
-    earnedPointsOverride = null,
     completedAt = null,
     lang = 'en'
   }) {
@@ -88,8 +90,7 @@ export const questService = {
     }
 
     const isCorrect = selectedOptionIndex === activeQ.correct_option_index;
-    const rewardPoints =
-      typeof earnedPointsOverride === 'number' ? earnedPointsOverride : (activeQ.points || 25);
+    const rewardPoints = POINTS_PER_QUESTION;
 
     if (!isCorrect) {
       const correctIndices = questRepository.getCorrectQuestionIndices(userId, questId);
@@ -113,7 +114,6 @@ export const questService = {
     const runCompletion = db.transaction(() => {
       const existingQ = questRepository.findQuestionProgress(userId, questId, qIdx);
 
-      // Already answered this specific question correctly before
       if (existingQ && existingQ.is_correct === 1) {
         const correctIndices = questRepository.getCorrectQuestionIndices(userId, questId);
         const user = userRepository.findById(userId);
@@ -133,7 +133,6 @@ export const questService = {
         };
       }
 
-      // First time answering this question correctly
       questRepository.recordQuestionCorrect(userId, questId, qIdx);
 
       const updatedUser = userRepository.addPoints(userId, rewardPoints);
@@ -144,7 +143,7 @@ export const questService = {
         questRepository.recordCompletion({
           userId,
           questId,
-          scoreEarned: questions.reduce((sum, q) => sum + (q.points || 0), 0),
+          scoreEarned: questions.length * POINTS_PER_QUESTION,
           completedAt
         });
       }
@@ -202,12 +201,6 @@ export const questService = {
             questId: Number(action.questId),
             selectedOptionIndex: Number(action.selectedOptionIndex),
             questionIndex: Number(action.questionIndex ?? 0),
-            earnedPointsOverride:
-              typeof action.earnedPointsOverride === 'number'
-                ? action.earnedPointsOverride
-                : typeof action.earnedPoints === 'number'
-                  ? action.earnedPoints
-                  : null,
             completedAt: action.timestamp || null,
             lang
           });
