@@ -203,7 +203,11 @@ export const questService = {
             selectedOptionIndex: Number(action.selectedOptionIndex),
             questionIndex: Number(action.questionIndex ?? 0),
             earnedPointsOverride:
-              typeof action.earnedPoints === 'number' ? action.earnedPoints : null,
+              typeof action.earnedPointsOverride === 'number'
+                ? action.earnedPointsOverride
+                : typeof action.earnedPoints === 'number'
+                  ? action.earnedPoints
+                  : null,
             completedAt: action.timestamp || null,
             lang
           });
