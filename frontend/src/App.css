@@ -1,17 +1,21 @@
 :root {
-  --bq-bg: #f8f5f0;
+  --bq-bg: #fdf6ec;
   --bq-surface: #fffdf9;
   --bq-card: #ffffff;
-  --bq-border: #e6dccb;
-  --bq-border-strong: #dfd3c0;
-  --bq-ink: #2b241d;
-  --bq-muted: #6b5e52;
-  --bq-terracotta: #c05a37;
-  --bq-terracotta-soft: #fcebe4;
-  --bq-teal: #1f5e6b;
+  --bq-border: #edd7be;
+  --bq-border-strong: #dfc09d;
+  --bq-ink: #231914;
+  --bq-muted: #6b584c;
+  --bq-terracotta: #d95d39;
+  --bq-terracotta-dark: #a63d20;
+  --bq-terracotta-soft: #fdebe2;
+  --bq-teal: #0e9aa7;
+  --bq-teal-dark: #096c75;
+  --bq-teal-soft: #e6f7f8;
+  --bq-sun: #f4b41a;
   --bq-green: #1b7f4b;
   --bq-green-soft: #e7f6ee;
-  --bq-shadow: 0 6px 20px rgba(43, 36, 29, 0.06);
+  --bq-shadow: 0 8px 24px rgba(35, 25, 20, 0.08);
 }
 
 *,
@@ -22,14 +26,17 @@
 
 body {
   margin: 0;
-  background: var(--bq-bg);
+  background:
+    radial-gradient(circle at 12% 8%, rgba(244, 180, 26, 0.18), transparent 34%),
+    radial-gradient(circle at 88% 14%, rgba(14, 154, 167, 0.14), transparent 36%),
+    var(--bq-bg);
   color: var(--bq-ink);
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .bq-shell {
   min-height: 100vh;
-  background: var(--bq-bg);
+  background: transparent;
   color: var(--bq-ink);
 }
 
@@ -45,12 +52,12 @@ body {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 14px 18px;
-  background: var(--bq-surface);
-  border: 1px solid var(--bq-border);
-  border-radius: 18px;
+  background: linear-gradient(135deg, #fffdf9 0%, #fff4e4 100%);
+  border: 2px solid #f2d5b3;
+  border-radius: 22px;
   padding: 14px 18px;
   margin-bottom: 16px;
-  box-shadow: var(--bq-shadow);
+  box-shadow: 0 6px 0 #ead0b5, var(--bq-shadow);
 }
 
 .bq-hud-rank {
@@ -71,7 +78,7 @@ body {
   overflow: hidden;
   background: var(--bq-terracotta-soft);
   color: var(--bq-terracotta);
-  border: 1px solid #f0c7b6;
+  border: 1.5px solid #f0c7b6;
   padding: 5px 12px;
   border-radius: 999px;
   font-size: 0.82rem;
@@ -86,11 +93,12 @@ body {
 .bq-rank--custode,
 .bq-rank--pasta,
 .bq-rank--stella {
-  box-shadow: 0 0 0 1px rgba(192, 90, 55, 0.22), 0 4px 14px rgba(192, 90, 55, 0.14);
+  box-shadow: 0 0 0 2px rgba(244, 180, 26, 0.35), 0 4px 14px rgba(217, 93, 57, 0.18);
 }
 
 .bq-hud-badge.is-rank-up {
   animation: bqRankPop 0.65s ease;
+  box-shadow: 0 0 0 5px rgba(244, 180, 26, 0.35);
 }
 
 .bq-xp-wrap {
@@ -109,17 +117,33 @@ body {
 }
 
 .bq-xp-track {
-  height: 9px;
-  background: #efe7da;
+  position: relative;
+  height: 11px;
+  background: #efe0ce;
+  border: 1px solid #e2c7a8;
   border-radius: 999px;
   overflow: hidden;
 }
 
 .bq-xp-fill {
+  position: relative;
   height: 100%;
-  background: linear-gradient(90deg, var(--bq-teal), var(--bq-terracotta));
+  background: linear-gradient(90deg, var(--bq-terracotta) 0%, var(--bq-sun) 55%, var(--bq-teal) 100%);
   border-radius: 999px;
-  transition: width 0.25s ease;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bq-xp-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 75%
+  );
+  animation: bqShine 2.8s infinite;
 }
 
 .bq-hud-stats {
@@ -134,7 +158,7 @@ body {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--bq-muted);
-  background: #f8f5f0;
+  background: #fff9f0;
   border: 1px solid var(--bq-border);
   padding: 6px 11px;
   border-radius: 999px;
@@ -144,41 +168,48 @@ body {
 .bq-sfx-btn {
   background: var(--bq-card);
   color: var(--bq-ink);
-  border: 1px solid var(--bq-border-strong);
+  border: 1.5px solid var(--bq-border-strong);
   border-radius: 999px;
   padding: 7px 14px;
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  box-shadow: 0 3px 0 rgba(35, 25, 20, 0.12);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .bq-sfx-btn:hover {
+  transform: translateY(-1px);
   border-color: var(--bq-terracotta);
   color: var(--bq-terracotta);
+}
+
+.bq-sfx-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(35, 25, 20, 0.12);
 }
 
 .bq-sfx-btn--primary {
   background: var(--bq-terracotta);
   color: #ffffff;
-  border-color: var(--bq-terracotta);
+  border-color: var(--bq-terracotta-dark);
 }
 
 .bq-sfx-btn--primary:hover {
-  background: #a84b2c;
-  border-color: #a84b2c;
+  background: var(--bq-terracotta-dark);
+  border-color: var(--bq-terracotta-dark);
   color: #ffffff;
 }
 
 .bq-sfx-btn--teal {
-  background: #edf5f7;
-  color: var(--bq-teal);
-  border-color: #bfd6dc;
+  background: var(--bq-teal-soft);
+  color: var(--bq-teal-dark);
+  border-color: #9dd4d9;
 }
 
 .bq-sfx-btn--teal:hover {
   border-color: var(--bq-teal);
-  color: var(--bq-teal);
+  color: var(--bq-teal-dark);
 }
 
 /* ── Toasts (Rank Up & Arrival) ──────────────────────────────────────────── */
@@ -187,14 +218,15 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: #fff6e6;
-  color: #8a4b14;
-  border: 1px solid #f3cf9c;
-  border-radius: 14px;
+  background: #fff3d1;
+  color: #7c3f06;
+  border: 2px solid #f4b41a;
+  border-radius: 16px;
   padding: 10px 16px;
   margin-bottom: 14px;
   font-size: 0.9rem;
   font-weight: 800;
+  box-shadow: 0 4px 0 #e2aa24;
 }
 
 .bq-arrival-toast {
@@ -204,12 +236,13 @@ body {
   gap: 12px;
   background: var(--bq-green-soft);
   color: var(--bq-green);
-  border: 1px solid #b7e4c7;
-  border-radius: 14px;
+  border: 2px solid #9ad9b5;
+  border-radius: 16px;
   padding: 10px 16px;
   margin-bottom: 14px;
   font-size: 0.9rem;
   font-weight: 700;
+  box-shadow: 0 4px 0 #8cc8a7;
 }
 
 /* ── POI Node Grid ───────────────────────────────────────────────────────── */
@@ -222,26 +255,31 @@ body {
 
 .bq-node-card {
   background: var(--bq-card);
-  border: 1px solid var(--bq-border);
-  border-radius: 14px;
+  border: 2px solid var(--bq-border);
+  border-radius: 18px;
   padding: 12px 14px;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 4px 0 #e3c7a8;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .bq-node-card:hover {
-  transform: translateY(-1px);
+  transform: translateY(-3px);
   border-color: var(--bq-terracotta);
+  box-shadow: 0 7px 0 #dcb994;
 }
 
 .bq-node-card.is-active {
   border-color: var(--bq-terracotta);
-  box-shadow: 0 0 0 2px rgba(192, 90, 55, 0.16);
+  background: #fff7f0;
+  box-shadow: 0 6px 0 var(--bq-terracotta-dark);
 }
 
 .bq-node-card.is-stamped {
-  background: #fcfdfb;
+  border-color: var(--bq-teal);
+  background: linear-gradient(180deg, #ffffff 0%, #effcf9 100%);
+  box-shadow: 0 6px 0 var(--bq-teal-dark);
 }
 
 .bq-node-tag {
@@ -258,12 +296,13 @@ body {
 
 .bq-node-tag.active {
   background: var(--bq-terracotta-soft);
-  color: var(--bq-terracotta);
+  color: var(--bq-terracotta-dark);
 }
 
 .bq-node-tag.stamped {
-  background: var(--bq-green-soft);
-  color: var(--bq-green);
+  background: var(--bq-teal);
+  color: #ffffff;
+  transform: rotate(-3deg);
 }
 
 /* ── Missions & Buttons ──────────────────────────────────────────────────── */
@@ -274,10 +313,11 @@ body {
   gap: 12px;
   flex-wrap: wrap;
   background: var(--bq-card);
-  border: 1px solid var(--bq-border);
-  border-radius: 16px;
+  border: 2px solid var(--bq-border);
+  border-radius: 18px;
   padding: 16px 20px;
   margin-bottom: 14px;
+  box-shadow: 0 4px 0 #e3c7a8;
 }
 
 .bq-mission-row {
@@ -287,20 +327,22 @@ body {
   gap: 16px;
   flex-wrap: wrap;
   background: var(--bq-card);
-  border: 1px solid var(--bq-border);
-  border-radius: 16px;
+  border: 2px solid var(--bq-border);
+  border-radius: 18px;
   padding: 16px 20px;
   margin-bottom: 12px;
+  box-shadow: 0 4px 0 #e3c7a8;
 }
 
 .bq-mission-row.is-done {
-  border-color: #b7e4c7;
-  background: #fcfffd;
+  border-color: #82cfb0;
+  background: #f4fcf8;
+  box-shadow: 0 4px 0 #66b898;
 }
 
 .bq-xp-pill {
   background: var(--bq-terracotta-soft);
-  color: var(--bq-terracotta);
+  color: var(--bq-terracotta-dark);
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 0.78rem;
@@ -309,25 +351,36 @@ body {
 
 .bq-btn-game {
   border: none;
-  border-radius: 12px;
-  font-weight: 700;
+  border-radius: 999px;
+  font-weight: 800;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: transform 0.12s ease, opacity 0.15s ease;
+  box-shadow: 0 4px 0 rgba(35, 25, 20, 0.22);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
 }
 
 .bq-btn-game:hover {
+  filter: brightness(1.04);
   transform: translateY(-1px);
+}
+
+.bq-btn-game:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(35, 25, 20, 0.22);
+}
+
+.bq-stamp-pop {
+  animation: bqPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* ── Certificate Overlay ─────────────────────────────────────────────────── */
 .bq-cert-overlay {
   background: var(--bq-surface);
-  border: 1px solid var(--bq-border);
-  border-radius: 18px;
+  border: 2px solid var(--bq-border);
+  border-radius: 20px;
   padding: 18px;
   margin-bottom: 16px;
   box-shadow: var(--bq-shadow);
@@ -402,7 +455,7 @@ body {
 }
 
 .bq-cert-perk {
-  background: #f8f5f0;
+  background: #fdf6ec;
   border: 1px solid var(--bq-border);
   border-radius: 12px;
   padding: 12px;
@@ -465,14 +518,14 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   background: var(--bq-card);
-  border: 1px solid var(--bq-border);
+  border: 2px solid var(--bq-border);
   border-radius: 20px;
   overflow: hidden;
   box-shadow: var(--bq-shadow);
 }
 
 .bq-login-photo {
-  background: #f8f5f0;
+  background: #fdf6ec;
   padding: 28px;
   display: flex;
   flex-direction: column;
@@ -505,16 +558,39 @@ body {
     transform: scale(0.92);
   }
   55% {
-    transform: scale(1.08);
+    transform: scale(1.12);
   }
   100% {
     transform: scale(1);
   }
 }
 
+@keyframes bqShine {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes bqPop {
+  0% {
+    transform: scale(0.92) rotate(-2deg);
+  }
+  60% {
+    transform: scale(1.04) rotate(1deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bq-rank-emoji,
-  .bq-hud-badge.is-rank-up {
+  .bq-hud-badge.is-rank-up,
+  .bq-xp-fill::after,
+  .bq-stamp-pop {
     animation: none;
   }
 }

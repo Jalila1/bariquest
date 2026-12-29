@@ -4,8 +4,19 @@ import { useAuth } from '../providers/AuthProvider';
 
 export default function Header({ onGoWelcome }) {
   const { lang, setLang, languages, t } = useLanguage();
-  const { user, isOnline, queuedCount } = useAuth();
+  const {
+    user,
+    isOnline,
+    backendReachable,
+    forceOffline,
+    setForceOffline,
+    queuedCount
+  } = useAuth();
   const pendingCount = Number.isFinite(queuedCount) ? queuedCount : 0;
+
+  const handleToggleOffline = () => {
+    setForceOffline?.(!forceOffline);
+  };
 
   return (
     <header style={styles.header}>
@@ -20,7 +31,7 @@ export default function Header({ onGoWelcome }) {
       </div>
 
       <div style={styles.controls}>
-        <button onClick={onGoWelcome} style={styles.homeBtn} title={t('welcomeBadge')}>
+        <button type="button" onClick={onGoWelcome} style={styles.homeBtn} title={t('welcomeBadge')}>
           <Home size={15} />
         </button>
 
@@ -40,7 +51,14 @@ export default function Header({ onGoWelcome }) {
           </select>
         </div>
 
-        <span
+        <button
+          type="button"
+          onClick={handleToggleOffline}
+          title={
+            forceOffline
+              ? 'Forced offline (click to restore)'
+              : 'Click to toggle offline simulation'
+          }
           style={{
             ...styles.badge,
             background: isOnline ? '#dcfce7' : '#fee2e2',
@@ -48,8 +66,12 @@ export default function Header({ onGoWelcome }) {
           }}
         >
           {isOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
-          {isOnline ? t('onlineStatus') : `${t('offlineStatus')} (${pendingCount})`}
-        </span>
+          {isOnline
+            ? backendReachable === false
+              ? `${t('onlineStatus')} (Local)`
+              : t('onlineStatus')
+            : `${t('offlineStatus')} (${pendingCount})`}
+        </button>
 
         {user && (
           <span style={styles.pointsPill}>
@@ -119,7 +141,9 @@ const styles = {
     padding: '6px 10px',
     borderRadius: '999px',
     fontSize: '0.8rem',
-    fontWeight: 700
+    fontWeight: 700,
+    border: 'none',
+    cursor: 'pointer'
   },
   pointsPill: {
     background: '#ea580c',

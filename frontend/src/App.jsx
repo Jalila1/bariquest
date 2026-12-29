@@ -27,6 +27,131 @@ const RANK_TIERS = [
   { ratio: 0, key: 'visitor', label: 'Visitor', emoji: '🧭' },
 ];
 
+const TOUR_STEPS = [
+  {
+    id: 1,
+    title: 'Tap a Pin on the Map',
+    text: 'Pick any landmark to hear its story and start a 5-question quest.'
+  },
+  {
+    id: 2,
+    title: 'Collect Points & Stamps',
+    text: 'Each right answer gives 5 pts. Watch your rank and progress grow here.'
+  },
+  {
+    id: 3,
+    title: 'Food & Guide + Certificate',
+    text: 'Use Food & Guide to discover real Bari spots, and unlock your certificate when done.'
+  }
+];
+
+const POI_STORY_LOCALIZATION = {
+  it: {
+    'basilica-di-san-nicola':
+      'Cuore spirituale di Bari Vecchia, la Basilica di San Nicola unisce architettura romanica pugliese e secoli di pellegrinaggi sul mare.',
+    'castello-normanno-svevo':
+      'Costruito in epoca normanna e trasformato da Federico II, il Castello Svevo sorveglia il confine tra il borgo antico e la città moderna.',
+    'teatro-petruzzelli':
+      'Uno dei teatri più celebri del Sud Italia, il Petruzzelli incarna l’eleganza musicale e la rinascita culturale di Bari.',
+    'chiesa-russa-di-san-nicola':
+      'Con le sue cupole e il legame con i pellegrini orientali, la Chiesa Russa racconta l’antica vocazione di Bari come ponte tra Oriente e Occidente.',
+    'piazza-del-ferrarese':
+      'Tra le mura antiche e il Lungomare, Piazza del Ferrarese è il punto d’incontro dove storia, aperitivi e vita quotidiana si intrecciano.',
+    'lungomare-nazario-sauro':
+      'Affacciato sull’Adriatico, il Lungomare di Bari accompagna lo sguardo dai lampioni storici fino all’orizzonte aperto.',
+    'cattedrale-di-san-sabino':
+      'Nascosta tra i vicoli di Bari Vecchia, la Cattedrale di San Sabino unisce geometrie romaniche in pietra a secoli di storia locale: una pausa tranquilla tra vicoli vivaci e piazze sul mare.',
+    'piazza-mercantile':
+      'Antica sede del potere cittadino con la Colonna della Giustizia, Piazza Mercantile conserva il ritmo vivo delle piazze pugliesi.'
+  },
+  fr: {
+    'basilica-di-san-nicola':
+      'Cœur spirituel de Bari Vecchia, la basilique Saint-Nicolas réunit architecture romane des Pouilles et siècles de pèlerinages maritimes.',
+    'castello-normanno-svevo':
+      'Édifié à l’époque normande puis remanié par Frédéric II, le château souabe veille à la frontière entre la vieille ville et Bari moderne.',
+    'teatro-petruzzelli':
+      'L’un des opéras les plus célèbres du sud de l’Italie, le Petruzzelli incarne l’élégance musicale et le renouveau culturel de Bari.',
+    'chiesa-russa-di-san-nicola':
+      'Avec ses coupoles et son lien avec les pèlerins d’Orient, l’église russe témoigne du rôle historique de Bari entre Orient et Occident.',
+    'piazza-del-ferrarese':
+      'Entre remparts anciens et front de mer, la Piazza del Ferrarese est le carrefour vivant où histoire et soirées se rejoignent.',
+    'lungomare-nazario-sauro':
+      'Face à l’Adriatique, le Lungomare de Bari prolonge la promenade des lampadaires historiques jusqu’au grand large.',
+    'cattedrale-di-san-sabino':
+      'Nichée dans les ruelles de Bari Vecchia, la cathédrale Saint-Sabin associe géométrie romane en pierre et siècles d’histoire locale : une pause paisible entre allées animées et places maritimes.',
+    'piazza-mercantile':
+      'Ancien centre du pouvoir municipal avec sa colonne de justice, la Piazza Mercantile garde l’énergie authentique des places des Pouilles.'
+  },
+  es: {
+    'basilica-di-san-nicola':
+      'Corazón espiritual de Bari Vecchia, la Basílica de San Nicolás reúne arquitectura románica apuliana y siglos de peregrinaciones junto al mar.',
+    'castello-normanno-svevo':
+      'Construido en época normanda y transformado por Federico II, el Castillo Suevo vigila el límite entre el casco antiguo y la ciudad moderna.',
+    'teatro-petruzzelli':
+      'Uno de los teatros más célebres del sur de Italia, el Petruzzelli encarna la elegancia musical y el renacimiento cultural de Bari.',
+    'chiesa-russa-di-san-nicola':
+      'Con sus cúpulas y su vínculo con los peregrinos orientales, la Iglesia Rusa cuenta el antiguo papel de Bari entre Oriente y Occidente.',
+    'piazza-del-ferrarese':
+      'Entre las murallas antiguas y el paseo marítimo, la Piazza del Ferrarese es el punto de encuentro donde historia y vida diaria se entrelazan.',
+    'lungomare-nazario-sauro':
+      'Frente al Adriático, el Lungomare de Bari acompaña la mirada desde las farolas históricas hasta el horizonte abierto.',
+    'cattedrale-di-san-sabino':
+      'Escondida entre las callejuelas de Bari Vecchia, la Catedral de San Sabino combina geometría románica en piedra con siglos de historia local: una pausa tranquila entre callejones vivos y plazas junto al mar.',
+    'piazza-mercantile':
+      'Antigua sede del poder municipal con su columna de justicia, la Piazza Mercantile conserva el pulso auténtico de las plazas de Apulia.'
+  }
+};
+
+const NODE_STATUS_LABELS = {
+  en: { stamped: 'STAMPED', active: 'ACTIVE', explore: 'EXPLORE' },
+  it: { stamped: 'TIMBRATO', active: 'ATTIVO', explore: 'ESPLORA' },
+  fr: { stamped: 'TAMPONNÉ', active: 'ACTIF', explore: 'EXPLORER' },
+  es: { stamped: 'SELLADO', active: 'ACTIVO', explore: 'EXPLORAR' },
+};
+
+function getNodeStatusLabel(lang, state) {
+  const shortLang = String(lang || 'en').split('-')[0].toLowerCase();
+  const bucket = NODE_STATUS_LABELS[shortLang] || NODE_STATUS_LABELS.en;
+  return bucket[state] || NODE_STATUS_LABELS.en[state];
+}
+
+function slugifyPoi(poi) {
+  return String(poi?.slug || poi?.name || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
+function localizePois(poisList, lang) {
+  if (!Array.isArray(poisList)) return [];
+  const shortLang = String(lang || 'en').split('-')[0].toLowerCase();
+  if (shortLang === 'en') return poisList;
+
+  const map = POI_STORY_LOCALIZATION[shortLang] || {};
+  return poisList.map((poi) => {
+    const slug = slugifyPoi(poi);
+    const localizedStory =
+      poi[`story_${shortLang}`] ||
+      poi.translations?.[shortLang]?.story ||
+      map[poi.id] ||
+      map[slug] ||
+      poi.story;
+
+    const localizedDescription =
+      poi[`description_${shortLang}`] ||
+      poi.translations?.[shortLang]?.description ||
+      poi.description;
+
+    return {
+      ...poi,
+      story: localizedStory,
+      description: localizedDescription
+    };
+  });
+}
+
 function getRankInfo(points, maxGamePoints) {
   const safe = Number(points || 0);
   const cap = Math.max(POINTS_PER_QUESTION, Number(maxGamePoints || 0));
@@ -95,6 +220,41 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // First-time onboarding walkthrough (auto-runs once on first visit to map)
+  const [tourStep, setTourStep] = useState(() =>
+    localStorage.getItem('bariquest_tour_seen') === 'true' ? 0 : 1
+  );
+  const [tourPaused, setTourPaused] = useState(false);
+
+  const stopTour = useCallback((markSeen = true) => {
+    if (markSeen) {
+      localStorage.setItem('bariquest_tour_seen', 'true');
+    }
+    setTourStep(0);
+    setTourPaused(false);
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'map' || showWelcome || tourStep === 0 || tourPaused) return;
+
+    const timer = setTimeout(() => {
+      setTourStep((prev) => {
+        if (prev >= TOUR_STEPS.length) {
+          localStorage.setItem('bariquest_tour_seen', 'true');
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [activeTab, showWelcome, tourStep, tourPaused]);
+
+  // Stop any in-progress speech when switching language
+  useEffect(() => {
+    voice?.stopSpeaking?.();
+  }, [lang, voice]);
+
   const syncUserPatch = useCallback(
     (patch) => {
       if (!patch) return;
@@ -116,13 +276,14 @@ export default function App() {
       const poisData = poisRes.ok ? await poisRes.json() : [];
       const questsData = questsRes.ok ? await questsRes.json() : [];
 
-      setPois(Array.isArray(poisData) ? poisData : []);
+      const localizedPois = localizePois(Array.isArray(poisData) ? poisData : [], lang);
+      setPois(localizedPois);
       setQuests(Array.isArray(questsData) ? questsData : []);
 
-      if (Array.isArray(poisData) && poisData.length > 0) {
+      if (localizedPois.length > 0) {
         setSelectedPoi((prev) => {
-          if (!prev) return poisData[0];
-          return poisData.find((p) => p.id === prev.id) || poisData[0];
+          if (!prev) return localizedPois[0];
+          return localizedPois.find((p) => p.id === prev.id) || localizedPois[0];
         });
       }
     } catch {
@@ -300,6 +461,19 @@ export default function App() {
       completedCount,
       totalQuests,
       rank,
+      lang,
+      labels: {
+        kicker: t('certificateKicker'),
+        title: t('certificateTitle'),
+        body: t('certificateBody', {
+          name: certificateUserName,
+          points: totalPoints,
+          completed: completedCount,
+          total: totalQuests,
+          rank
+        }),
+        signature: t('certificateSignature')
+      }
     });
   }, [
     isCertificateUnlocked,
@@ -308,7 +482,9 @@ export default function App() {
     certificateUserName,
     totalPoints,
     completedCount,
-    rank
+    rank,
+    lang,
+    t
   ]);
 
   const handleOpenStory = useCallback(
@@ -439,6 +615,8 @@ export default function App() {
     ? quests.find((q) => q.poi_id === selectedPoi.id) || null
     : null;
 
+  const activeTourItem = TOUR_STEPS.find((s) => s.id === tourStep) || null;
+
   if (showWelcome) {
     return (
       <WelcomeScreen
@@ -475,7 +653,7 @@ export default function App() {
           </div>
         )}
 
-        <div className="bq-hud">
+        <div className={`bq-hud ${tourStep === 2 ? 'bq-tour-spotlight' : ''}`}>
           <div className="bq-hud-rank">
             <span
               className={`bq-hud-badge bq-rank--${rankInfo.key} ${rankPop ? 'is-rank-up' : ''}`}
@@ -510,7 +688,9 @@ export default function App() {
             )}
             <button
               type="button"
-              className={`bq-sfx-btn ${activeTab === 'guide' ? 'bq-sfx-btn--primary' : ''}`}
+              className={`bq-sfx-btn ${activeTab === 'guide' ? 'bq-sfx-btn--primary' : ''} ${
+                tourStep === 3 ? 'bq-tour-spotlight' : ''
+              }`}
               onClick={() => setActiveTab(activeTab === 'guide' ? 'map' : 'guide')}
             >
               {activeTab === 'guide' ? 'Back to Map' : 'Food & Guide'}
@@ -571,19 +751,22 @@ export default function App() {
 
         {activeTab === 'map' && (
           <>
-            <MapView
-              pois={pois}
-              quests={quests}
-              progress={progress}
-              userPosition={position}
-              selectedPoi={selectedPoi}
-              onSelectPoi={(poi) => {
-                setSelectedPoi(poi);
-                setJustArrivedPoiId(null);
-              }}
-              onOpenStory={handleOpenStory}
-              onOpenQuiz={handleOpenQuiz}
-            />
+            <div className={tourStep === 1 ? 'bq-tour-spotlight' : ''}>
+              <MapView
+                pois={pois}
+                quests={quests}
+                progress={progress}
+                userPosition={position}
+                selectedPoi={selectedPoi}
+                onSelectPoi={(poi) => {
+                  setSelectedPoi(poi);
+                  setJustArrivedPoiId(null);
+                  stopTour(true);
+                }}
+                onOpenStory={handleOpenStory}
+                onOpenQuiz={handleOpenQuiz}
+              />
+            </div>
 
             <div className="bq-node-grid">
               {poisWithDistance.map((poi) => {
@@ -632,7 +815,10 @@ export default function App() {
                           isStamped ? 'stamped' : isSelected ? 'active' : ''
                         }`}
                       >
-                        {isStamped ? 'STAMPED' : isSelected ? 'ACTIVE' : 'EXPLORE'}
+                        {getNodeStatusLabel(
+                          lang,
+                          isStamped ? 'stamped' : isSelected ? 'active' : 'explore'
+                        )}
                       </span>
                       <span style={{ fontSize: '0.76rem', fontWeight: 800, color: '#6b5e52' }}>
                         {pct}%
@@ -747,6 +933,89 @@ export default function App() {
           />
         )}
       </main>
+
+      {activeTab === 'map' && activeTourItem && (
+        <div className="bq-tour-card" role="dialog" aria-label="BariQuest First-Time Guide">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+            <strong style={{ fontSize: '0.95rem' }}>
+              {activeTourItem.id}/{TOUR_STEPS.length} • {activeTourItem.title}
+            </strong>
+            <button
+              type="button"
+              className="bq-tour-btn"
+              onClick={() => stopTour(true)}
+            >
+              Skip
+            </button>
+          </div>
+
+          <p style={{ margin: '0 0 10px', fontSize: '0.84rem', color: '#e2e8f0', lineHeight: 1.4 }}>
+            {activeTourItem.text}
+          </p>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              {TOUR_STEPS.map((step) => (
+                <button
+                  key={step.id}
+                  type="button"
+                  aria-label={`Go to step ${step.id}`}
+                  onClick={() => setTourStep(step.id)}
+                  style={{
+                    width: step.id === tourStep ? '18px' : '8px',
+                    height: '8px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: step.id === tourStep ? '#c05a37' : 'rgba(255,255,255,0.35)',
+                    cursor: 'pointer',
+                    padding: 0,
+                    transition: 'all 0.2s ease'
+                  }}
+                />
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                className="bq-tour-btn"
+                onClick={() => setTourPaused((p) => !p)}
+              >
+                {tourPaused ? 'Resume' : 'Pause'}
+              </button>
+              <button
+                type="button"
+                className="bq-tour-btn"
+                disabled={tourStep <= 1}
+                style={{ opacity: tourStep <= 1 ? 0.45 : 1 }}
+                onClick={() => setTourStep((prev) => Math.max(1, prev - 1))}
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                className="bq-tour-btn bq-tour-btn--accent"
+                onClick={() => {
+                  if (tourStep >= TOUR_STEPS.length) {
+                    stopTour(true);
+                  } else {
+                    setTourStep((prev) => prev + 1);
+                  }
+                }}
+              >
+                {tourStep >= TOUR_STEPS.length ? 'Got it' : 'Next'}
+              </button>
+            </div>
+          </div>
+
+          <div className="bq-tour-progress-track">
+            <div
+              key={`${tourStep}-${tourPaused ? 'paused' : 'run'}`}
+              className={`bq-tour-progress-fill ${tourPaused ? 'is-paused' : ''}`}
+            />
+          </div>
+        </div>
+      )}
 
       {activeQuiz && (
         <QuizModal

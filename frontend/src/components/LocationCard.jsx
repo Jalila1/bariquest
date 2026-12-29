@@ -33,24 +33,69 @@ const CHAPTER_THEMES = [
   }
 ];
 
-function getCuteTip(poi) {
+const STORY_HEADINGS = {
+  en: 'Story of the place',
+  it: 'Storia del luogo',
+  fr: 'Histoire du lieu',
+  es: 'Historia del lugar'
+};
+
+const STOP_LABELS = {
+  en: 'Stop',
+  it: 'Ferma',
+  fr: 'Arrêter',
+  es: 'Detener'
+};
+
+const TIP_TRANSLATIONS = {
+  en: {
+    theater: 'Little tip: Peek up at the ceiling and gold-leaf boxes—even passing by feels like opening night.',
+    pasta: 'Little tip: Warm focaccia barese + handmade orecchiette is peak Bari comfort food.',
+    square: 'Little tip: Golden hour turns these piazzas into the coziest spot for a slow stroll.',
+    sea: 'Little tip: Catch the sea breeze along the promenade before tackling the next stamp.',
+    sacred: 'Little tip: Quiet voices and unhurried steps fit these stone courtyards best.',
+    default: 'Little tip: Take a slow lap around the corner before opening the quiz—details hide in plain sight.'
+  },
+  it: {
+    theater: 'Consiglio: alza lo sguardo verso il soffitto e i palchi dorati: anche solo passare davanti sembra una prima.',
+    pasta: 'Consiglio: focaccia barese calda + orecchiette fatte a mano sono il massimo del comfort a Bari.',
+    square: 'Consiglio: l’ora d’oro rende queste piazze perfette per una passeggiata lenta.',
+    sea: 'Consiglio: goditi la brezza sul lungomare prima di affrontare il prossimo timbro.',
+    sacred: 'Consiglio: voci basse e passi tranquilli si adattano meglio a questi chiostri in pietra.',
+    default: 'Consiglio: fai un giro lento dietro l’angolo prima di aprire il quiz: i dettagli sono lì.'
+  },
+  fr: {
+    theater: 'Astuce : levez les yeux vers le plafond et les loges dorées, même en passant on dirait une soirée d’ouverture.',
+    pasta: 'Astuce : focaccia barese tiède + orecchiette maison, c’est le meilleur réconfort de Bari.',
+    square: 'Astuce : l’heure dorée transforme ces places en décor idéal pour flâner.',
+    sea: 'Astuce : profitez de la brise marine le long de la promenade avant le prochain tampon.',
+    sacred: 'Astuce : voix douces et pas posés conviennent le mieux à ces cours de pierre.',
+    default: 'Astuce : faites un petit tour au coin de la rue avant le quiz, les détails sautent aux yeux.'
+  },
+  es: {
+    theater: 'Consejo: mira hacia el techo y los palcos dorados; incluso al pasar parece noche de estreno.',
+    pasta: 'Consejo: focaccia barese tibia + orecchiette caseros son lo mejor de Bari.',
+    square: 'Consejo: la hora dorada convierte estas plazas en el rincón ideal para pasear sin prisa.',
+    sea: 'Consejo: disfruta de la brisa del paseo marítimo antes del siguiente sello.',
+    sacred: 'Consejo: las voces suaves y los pasos tranquilos sientan mejor en estos patios de piedra.',
+    default: 'Consejo: da una vuelta tranquila por la esquina antes de abrir el quiz; los detalles están a la vista.'
+  }
+};
+
+function getTipKey(poi) {
   const name = (poi?.name || '').toLowerCase();
-  if (name.includes('petruzzelli') || name.includes('teatro')) {
-    return 'Little tip: Peek up at the ceiling and gold-leaf boxes—even passing by feels like opening night.';
-  }
-  if (name.includes('orecchiette') || name.includes('pasta')) {
-    return 'Little tip: Warm focaccia barese + handmade orecchiette is peak Bari comfort food.';
-  }
-  if (name.includes('mercantile') || name.includes('ferrarese')) {
-    return 'Little tip: Golden hour turns these piazzas into the coziest spot for a slow stroll.';
-  }
-  if (name.includes('pomodoro') || name.includes('lungomare')) {
-    return 'Little tip: Catch the sea breeze along the promenade before tackling the next stamp.';
-  }
-  if (name.includes('nicola') || name.includes('sabino') || name.includes('russa')) {
-    return 'Little tip: Quiet voices and unhurried steps fit these stone courtyards best.';
-  }
-  return 'Little tip: Take a slow lap around the corner before opening the quiz—details hide in plain sight.';
+  if (name.includes('petruzzelli') || name.includes('teatro')) return 'theater';
+  if (name.includes('orecchiette') || name.includes('pasta')) return 'pasta';
+  if (name.includes('mercantile') || name.includes('ferrarese')) return 'square';
+  if (name.includes('pomodoro') || name.includes('lungomare')) return 'sea';
+  if (name.includes('nicola') || name.includes('sabino') || name.includes('russa')) return 'sacred';
+  return 'default';
+}
+
+function getCuteTip(poi, lang) {
+  const shortLang = String(lang || 'en').split('-')[0].toLowerCase();
+  const bucket = TIP_TRANSLATIONS[shortLang] || TIP_TRANSLATIONS.en;
+  return bucket[getTipKey(poi)] || bucket.default;
 }
 
 function buildStoryChapters(poi) {
@@ -77,7 +122,7 @@ export default function LocationCard({
   onSimulateArrival,
   onOpenQuiz
 }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [chapterIdx, setChapterIdx] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
@@ -89,6 +134,13 @@ export default function LocationCard({
   }, [poi?.id]);
 
   if (!poi) return null;
+
+  const shortLang = String(lang || 'en').split('-')[0].toLowerCase();
+  const storyHeading =
+    t('storyHeading') && t('storyHeading') !== 'storyHeading'
+      ? t('storyHeading')
+      : STORY_HEADINGS[shortLang] || STORY_HEADINGS.en;
+  const stopLabel = STOP_LABELS[shortLang] || STOP_LABELS.en;
 
   const distMeters = userPosition
     ? Math.round(
@@ -104,7 +156,7 @@ export default function LocationCard({
   const isNearby = distMeters !== null && distMeters <= 250;
   const chapters = buildStoryChapters(poi);
   const activeChapter = chapters[chapterIdx] || chapters[0];
-  const cuteTip = getCuteTip(poi);
+  const cuteTip = getCuteTip(poi, shortLang);
 
   const handleToggleListen = () => {
     if (isSpeaking) {
@@ -156,7 +208,7 @@ export default function LocationCard({
             style={styles.secondaryBtn}
           >
             {isSpeaking ? <Square size={15} /> : <Volume2 size={15} />}
-            {isSpeaking ? 'Stop' : (t('listenStory') || 'Listen')}
+            {isSpeaking ? stopLabel : (t('listenStory') || 'Listen')}
           </button>
 
           <button
@@ -183,7 +235,7 @@ export default function LocationCard({
 
       <div style={styles.storySection}>
         <div style={styles.storyHeader}>
-          <span style={styles.sectionLabel}>Story of the place</span>
+          <span style={styles.sectionLabel}><bdi>{storyHeading}</bdi></span>
           {chapters.length > 1 && (
             <div style={styles.chapterDots}>
               {chapters.map((ch, idx) => (

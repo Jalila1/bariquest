@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { haversineMeters } from '../hooks/useGeolocation';
+import { useLanguage } from '../providers/LanguageProvider';
 
 const GUIDE_SPOTS = [
   // ── 1. Food & Restaurants ────────────────────────────────────────────────
@@ -13,7 +14,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Fresh Bari seafood',
     atmosphere: 'Relaxed local seafood stop',
     note: 'Your go-to pick for fresh Bari seafood.',
-    image: '/guide/nicolaus.jpg',
+    image: '/guide/Nicolaus.jpg',
     latitude: 41.1171,
     longitude: 16.8719,
   },
@@ -27,7 +28,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Panino con polpo, burrata sandwiches & local specialties',
     atmosphere: 'Informal, lively, great for a quick lunch',
     note: 'Corso Vittorio Emanuele II, 15. Famous for creative Apulian seafood sandwiches.',
-    image: '/guide/mastro-ciccio.jpg',
+    image: '/guide/Mastro Ciccio.webp',
     latitude: 41.1252,
     longitude: 16.8698,
   },
@@ -41,7 +42,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Orecchiette, traditional meat dishes & Barese recipes',
     atmosphere: 'Authentic, rustic tavern under stone arches',
     note: 'Arco del Carmine, 2. Traditional little restaurant in the heart of Bari Vecchia.',
-    image: '/guide/osteria-le-arpie.jpg',
+    image: '/guide/Osteria Le Arpie.jpg',
     latitude: 41.1281,
     longitude: 16.8712,
   },
@@ -55,7 +56,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Antipasti pugliesi, local cheeses, meatballs & focaccia',
     atmosphere: 'Cosy, informal, ideal for dinner with friends',
     note: 'Popular choice for discovering traditional Barese cooking.',
-    image: '/guide/la-uascezze.jpg',
+    image: '/guide/La Uascezze.webp',
     latitude: 41.1284,
     longitude: 16.8692,
   },
@@ -69,7 +70,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Orecchiette alle cime di rapa & seafood pasta',
     atmosphere: 'Small, traditional and local',
     note: 'Great place to discover Bari’s famous handmade pasta.',
-    image: '/guide/orecchietteria-san-nicola.jpg',
+    image: '/guide/Orecchietteria San Nicola.jpg',
     latitude: 41.1297,
     longitude: 16.8701,
   },
@@ -83,7 +84,7 @@ const GUIDE_SPOTS = [
     whatToTry: "Spaghetti all'assassina (crispy, spicy tomato spaghetti)",
     atmosphere: 'Lively, historic local favorite',
     note: "Well-known name in Bari for traditional food and spaghetti all'assassina.",
-    image: '/guide/al-sorso-preferito.jpg',
+    image: '/guide/Al Sorso Preferito.webp',
     latitude: 41.1213,
     longitude: 16.8692,
   },
@@ -97,7 +98,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Crudo di mare & orecchiette con le braciole',
     atmosphere: 'Authentic Barese dining',
     note: 'Your pick for raw seafood and orecchiette al braciole.',
-    image: '/guide/crudo-al-barese.jpg',
+    image: '/guide/Crudo al Barese.webp',
     latitude: 41.1271,
     longitude: 16.8705,
   },
@@ -111,7 +112,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Classic pies',
     atmosphere: 'Casual pizza night',
     note: 'Your pick for great pizza at reasonable prices.',
-    image: '/guide/da-michele.jpg',
+    image: '/guide/Pizzeria da Michele.jpg',
     latitude: 41.1194,
     longitude: 16.8748,
   },
@@ -125,7 +126,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Wood-fired pizza',
     atmosphere: 'Casual neighborhood pizzeria',
     note: 'Your pizzeria pick for Bari nights.',
-    image: '/guide/chiodo-fisso.jpg',
+    image: '/guide/Chiodo Fisso Pizzeria.webp',
     latitude: 41.1221,
     longitude: 16.8691,
   },
@@ -141,7 +142,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Focaccia barese',
     atmosphere: 'Iconic old-town bakery',
     note: 'Famous bakery in Bari with reasonable prices.',
-    image: '/guide/panificio-santa-rita.jpg',
+    image: '/guide/Panificio Santa Rita Bari.webp',
     latitude: 41.1278,
     longitude: 16.8689,
   },
@@ -155,7 +156,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Focaccia barese with tomatoes, olives & oregano',
     atmosphere: 'Historic, fast takeaway snack',
     note: 'Strada Palazzo di Città, 38. One of Bari’s oldest bakeries—ideal for breakfast or a cheap snack.',
-    image: '/guide/panificio-fiore.jpg',
+    image: '/guide/Panificio Fiore.webp',
     latitude: 41.1288,
     longitude: 16.8681,
   },
@@ -169,7 +170,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Focaccia & traditional baked goods',
     atmosphere: 'Quick local bakery stop',
     note: 'Traditional bakery known for focaccia and inexpensive snacks.',
-    image: '/guide/panificio-violante.jpg',
+    image: '/guide/Panificio Violante.webp',
     latitude: 41.1235,
     longitude: 16.8664,
   },
@@ -183,7 +184,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Classic tomato focaccia',
     atmosphere: 'Casual, affordable student stop',
     note: 'Popular bakery near the university for cheap, fresh focaccia.',
-    image: '/guide/panificio-magda.jpg',
+    image: '/guide/Panificio Magda.jpg',
     latitude: 41.1165,
     longitude: 16.8712,
   },
@@ -197,23 +198,9 @@ const GUIDE_SPOTS = [
     whatToTry: 'Fresh panzerotti & cold drinks',
     atmosphere: 'Iconic informal meeting point by the sea',
     note: 'Great for an evening with friends overlooking the old port.',
-    image: '/guide/el-chiringuito.jpg',
+    image: '/guide/El Chiringuito.jpg',
     latitude: 41.1268,
     longitude: 16.8746,
-  },
-  {
-    id: 'largo-albicocca',
-    name: 'Largo Albicocca',
-    area: 'Bari Vecchia',
-    category: 'streetfood',
-    tag: 'Piazza & Street Food',
-    priceNote: 'Free square / cheap bites',
-    whatToTry: 'Sgagliozze, popizze & nearby pizzeria stops',
-    atmosphere: 'Romantic square lit up at night under olive trees',
-    note: 'Known as Piazza degli Innamorati—perfect for evening photos and fried Barese snacks.',
-    image: '/guide/largo-al-bicoca.jpg',
-    latitude: 41.1266,
-    longitude: 16.8676,
   },
   {
     id: 'nderr-la-lanz',
@@ -225,7 +212,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Fresh raw seafood (crudo di mare)',
     atmosphere: 'Authentic historic fishing pier',
     note: 'Traditional fishing area where locals gather for fresh crudo.',
-    image: '/guide/nderr-la-lanz.jpg',
+    image: '/guide/Nderr la Lanz – Molo San Nicola.jpg',
     latitude: 41.1257,
     longitude: 16.8761,
   },
@@ -241,37 +228,9 @@ const GUIDE_SPOTS = [
     whatToTry: 'Special coffee with panna and lemon',
     atmosphere: 'Seaside café & local favorite',
     note: 'Your Polignano a Mare recommendation for coffee with lemon and panna.',
-    image: '/guide/tropicana-polignano.jpg',
+    image: '/guide/Tropicana.jpg',
     latitude: 40.9963,
     longitude: 17.2167,
-  },
-  {
-    id: 'gran-caffe-san-nicola',
-    name: 'Gran Caffè San Nicola',
-    area: 'Bari',
-    category: 'cafes',
-    tag: 'Classic Café',
-    priceNote: 'Café prices',
-    whatToTry: 'Italian espresso & breakfast pastry',
-    atmosphere: 'Classic Italian coffee stop',
-    note: 'Verify exact venue and current hours before visiting.',
-    image: '/guide/gran-caffe.jpg',
-    latitude: 41.1241,
-    longitude: 16.8699,
-  },
-  {
-    id: 'pasticceria-boccia',
-    name: 'Pasticceria Boccia',
-    area: 'Bari',
-    category: 'cafes',
-    tag: 'Pastry & Breakfast',
-    priceNote: 'Café prices',
-    whatToTry: 'Fresh pastries & sporcamuss',
-    atmosphere: 'Morning breakfast stop',
-    note: 'Verify the nearest branch before heading out.',
-    image: '/guide/pasticceria-boccia.jpg',
-    latitude: 41.1211,
-    longitude: 16.8685,
   },
   {
     id: 'sporcamuss',
@@ -283,7 +242,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Warm puff pastry filled with custard & icing sugar',
     atmosphere: 'Order in any traditional Bari pasticceria',
     note: 'Not a venue, but the classic Barese dessert everyone tries.',
-    image: '/guide/sporcamuss.jpg',
+    image: '/guide/Sporcamuss.jpg',
     latitude: 41.1255,
     longitude: 16.8691,
   },
@@ -299,7 +258,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Romanesque architecture & relics of Saint Nicholas',
     atmosphere: 'Historic & iconic',
     note: 'A must-see landmark in Bari Vecchia; check museum access separately.',
-    image: '/guide/basilica-san-nicola.jpg',
+    image: '/guide/Basilica di San Nicola.webp',
     latitude: 41.1302,
     longitude: 16.8703,
   },
@@ -313,7 +272,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Courtyards, walls & photography',
     atmosphere: 'Impressive medieval fortress',
     note: 'Great for history lovers and architecture at the edge of the old town.',
-    image: '/guide/castello-svevo.jpg',
+    image: '/guide/Castello Svevo.webp',
     latitude: 41.1285,
     longitude: 16.8664,
   },
@@ -327,7 +286,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Romanesque facade & underground archaeological area',
     atmosphere: 'Peaceful & historic',
     note: 'Easy to combine with a stroll through Bari Vecchia.',
-    image: '/guide/cattedrale-san-sabino.jpg',
+    image: '/guide/Cattedrale di San Sabino.webp',
     latitude: 41.1284,
     longitude: 16.8689,
   },
@@ -341,7 +300,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Sunset stroll under the famous street lamps',
     atmosphere: 'Scenic sea views & historic buildings',
     note: 'One of the most beautiful walks in Bari—great for photos and running.',
-    image: '/guide/lungomare.jpg',
+    image: '/guide/Lungomare Nazario Sauro.jpg',
     latitude: 41.1228,
     longitude: 16.8781,
   },
@@ -355,37 +314,9 @@ const GUIDE_SPOTS = [
     whatToTry: 'Opera, concerts & facade photos',
     atmosphere: 'Grand historic theatre',
     note: 'One of Italy’s most beautiful theatres and a symbol of Bari’s cultural life.',
-    image: '/guide/teatro-petruzzelli.jpg',
+    image: '/guide/Teatro Petruzzelli.webp',
     latitude: 41.1239,
     longitude: 16.8732,
-  },
-  {
-    id: 'pane-e-pomodoro',
-    name: 'Pane e Pomodoro',
-    area: 'Central Beach',
-    category: 'places',
-    tag: 'City Beach',
-    priceNote: 'Free',
-    whatToTry: 'Swimming & relaxing with friends',
-    atmosphere: 'Sunny summer beach vibe',
-    note: 'Bari’s best-known central beach—easy to reach without leaving town.',
-    image: '/guide/pane-e-pomodoro.jpg',
-    latitude: 41.1149,
-    longitude: 16.8998,
-  },
-  {
-    id: 'piazza-del-ferrarese',
-    name: 'Piazza del Ferrarese',
-    area: 'Bari Vecchia',
-    category: 'places',
-    tag: 'Piazza & Aperitivo',
-    priceNote: 'Free',
-    whatToTry: 'Evening aperitivo & people-watching',
-    atmosphere: 'Lively main meeting point',
-    note: 'Surrounded by bars, restaurants and the entrance to Bari Vecchia.',
-    image: '/guide/piazza-del-ferrarese.jpg',
-    latitude: 41.1264,
-    longitude: 16.8719,
   },
 
   // ── 5. Nightlife, Aperitivo & Fun ────────────────────────────────────────
@@ -399,37 +330,9 @@ const GUIDE_SPOTS = [
     whatToTry: 'Evening drinks with friends',
     atmosphere: 'Casual social meeting point',
     note: 'Your pick for a fun night out—confirm exact address and hours before publishing.',
-    image: '/guide/piccolo-bar.jpg',
+    image: '/guide/Piccolo Bar.webp',
     latitude: 41.1232,
     longitude: 16.8712,
-  },
-  {
-    id: 'iosa-karaoke',
-    name: 'Iosa Karaoke',
-    area: 'Bari',
-    category: 'nightlife',
-    tag: 'Karaoke',
-    priceNote: 'Group fun',
-    whatToTry: 'Karaoke night with friends',
-    atmosphere: 'Energetic & late-night',
-    note: 'A fun option for karaoke nights and groups.',
-    image: '/guide/iosa-karaoke.jpg',
-    latitude: 41.1215,
-    longitude: 16.8736,
-  },
-  {
-    id: 'piazza-mercantile',
-    name: 'Piazza Mercantile',
-    area: 'Bari Vecchia',
-    category: 'nightlife',
-    tag: 'Aperitivo',
-    priceNote: 'Outdoor drinks',
-    whatToTry: 'Spritz or local wine outdoors',
-    atmosphere: 'Lively evenings in the old town',
-    note: 'Classic spot for outdoor drinks and meeting friends after dinner.',
-    image: '/guide/piazza-mercantile.jpg',
-    latitude: 41.1272,
-    longitude: 16.8711,
   },
   {
     id: 'murat-cocktail-bars',
@@ -441,7 +344,7 @@ const GUIDE_SPOTS = [
     whatToTry: 'Craft cocktails & late evening drinks',
     atmosphere: 'Modern, upbeat nightlife',
     note: 'Explore the Murat district for cocktails, music and evening gatherings.',
-    image: '/guide/murat-nightlife.jpg',
+    image: '/guide/Murat Cocktail Bars.jpg',
     latitude: 41.1219,
     longitude: 16.8702,
   },
@@ -480,14 +383,727 @@ const MUST_TRY_DISHES = [
   },
 ];
 
-const FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'restaurants', label: 'Food & Restaurants' },
-  { id: 'streetfood', label: 'Bakeries & Street Food' },
-  { id: 'cafes', label: 'Cafés & Desserts' },
-  { id: 'places', label: 'Places to Visit' },
-  { id: 'nightlife', label: 'Nightlife & Aperitivo' },
-  { id: 'dishes', label: 'Must-Try Dishes' },
+const GUIDE_UI = {
+  en: {
+    title: 'Bari & Polignano Guide',
+    subtitle:
+      'Affordable restaurants, historic bakeries, must-try Barese dishes, hidden gems, nightlife, cafés, and Polignano a Mare favorites.',
+    backToMap: 'Back to Map',
+    dishesTitle: 'Must-Try Dishes in Bari',
+    tryLabel: 'Try:',
+    vibeLabel: 'Vibe:',
+    missingAsset: (img) => `Add ${img}`,
+    filters: {
+      all: 'All',
+      restaurants: 'Food & Restaurants',
+      streetfood: 'Bakeries & Street Food',
+      cafes: 'Cafés & Desserts',
+      places: 'Places to Visit',
+      nightlife: 'Nightlife & Aperitivo',
+      dishes: 'Must-Try Dishes',
+    },
+    areas: {
+      'Bari': 'Bari',
+      'Bari Vecchia': 'Bari Vecchia',
+      'Murat': 'Murat',
+      'University Area': 'University Area',
+      'Old Port': 'Old Port',
+      'Polignano a Mare': 'Polignano a Mare',
+      'Typical Dessert': 'Typical Dessert',
+      'Seafront': 'Seafront',
+    },
+  },
+  it: {
+    title: 'Guida di Bari e Polignano',
+    subtitle:
+      'Ristoranti accessibili, forni storici, piatti tipici baresi, angoli nascosti, locali serali, caffetterie e tappe a Polignano a Mare.',
+    backToMap: 'Torna alla Mappa',
+    dishesTitle: 'Piatti da Provare a Bari',
+    tryLabel: 'Da provare:',
+    vibeLabel: 'Atmosfera:',
+    missingAsset: (img) => `Aggiungi ${img}`,
+    filters: {
+      all: 'Tutti',
+      restaurants: 'Ristoranti',
+      streetfood: 'Forni e Street Food',
+      cafes: 'Bar e Dolci',
+      places: 'Da Visitare',
+      nightlife: 'Serate e Aperitivo',
+      dishes: 'Piatti Tipici',
+    },
+    areas: {
+      'Bari': 'Bari',
+      'Bari Vecchia': 'Bari Vecchia',
+      'Murat': 'Murat',
+      'University Area': 'Zona Università',
+      'Old Port': 'Porto Vecchio',
+      'Polignano a Mare': 'Polignano a Mare',
+      'Typical Dessert': 'Dolce Tipico',
+      'Seafront': 'Lungomare',
+    },
+  },
+  fr: {
+    title: 'Guide de Bari & Polignano',
+    subtitle:
+      'Adresses abordables, boulangeries historiques, plats typiques de Bari, pépites, soirées, cafés et incontournables de Polignano a Mare.',
+    backToMap: 'Retour à la carte',
+    dishesTitle: 'Plats Incontournables à Bari',
+    tryLabel: 'À goûter :',
+    vibeLabel: 'Ambiance :',
+    missingAsset: (img) => `Ajouter ${img}`,
+    filters: {
+      all: 'Tout',
+      restaurants: 'Restaurants',
+      streetfood: 'Boulangeries & Street Food',
+      cafes: 'Cafés & Desserts',
+      places: 'À visiter',
+      nightlife: 'Soirées & Apéro',
+      dishes: 'Plats typiques',
+    },
+    areas: {
+      'Bari': 'Bari',
+      'Bari Vecchia': 'Bari Vecchia',
+      'Murat': 'Murat',
+      'University Area': 'Quartier universitaire',
+      'Old Port': 'Vieux-Port',
+      'Polignano a Mare': 'Polignano a Mare',
+      'Typical Dessert': 'Dessert typique',
+      'Seafront': 'Front de mer',
+    },
+  },
+  es: {
+    title: 'Guía de Bari y Polignano',
+    subtitle:
+      'Restaurantes económicos, hornos históricos, platos típicos de Bari, rincones secretos, ocio nocturno, cafés y favoritos de Polignano a Mare.',
+    backToMap: 'Volver al mapa',
+    dishesTitle: 'Platos Imprescindibles en Bari',
+    tryLabel: 'Probar:',
+    vibeLabel: 'Ambiente:',
+    missingAsset: (img) => `Añadir ${img}`,
+    filters: {
+      all: 'Todo',
+      restaurants: 'Restaurantes',
+      streetfood: 'Hornos y Street Food',
+      cafes: 'Cafés y Postres',
+      places: 'Qué visitar',
+      nightlife: 'Noche y Aperitivo',
+      dishes: 'Platos típicos',
+    },
+    areas: {
+      'Bari': 'Bari',
+      'Bari Vecchia': 'Bari Vecchia',
+      'Murat': 'Murat',
+      'University Area': 'Zona universitaria',
+      'Old Port': 'Puerto viejo',
+      'Polignano a Mare': 'Polignano a Mare',
+      'Typical Dessert': 'Postre típico',
+      'Seafront': 'Paseo marítimo',
+    },
+  },
+};
+
+const SPOT_TRANSLATIONS = {
+  it: {
+    nicolaus: {
+      tag: 'Pesce',
+      priceNote: 'Pescato fresco',
+      whatToTry: 'Pesce fresco di Bari',
+      atmosphere: 'Tappa di mare rilassata',
+      note: 'La tua scelta per il pesce fresco barese.',
+    },
+    'mastro-ciccio': {
+      tag: 'Street Food',
+      priceNote: '5–15 €',
+      whatToTry: 'Panino con polpo, burrata e specialità locali',
+      atmosphere: 'Informale, vivace, perfetto per un pranzo veloce',
+      note: 'Corso Vittorio Emanuele II, 15. Famoso per i panini pugliesi di mare.',
+    },
+    'osteria-le-arpie': {
+      tag: 'Tradizione',
+      priceNote: '15–30 €',
+      whatToTry: 'Orecchiette, secondi di carne e ricette baresi',
+      atmosphere: 'Trattoria autentica e rustica sotto archi in pietra',
+      note: 'Arco del Carmine, 2. Piccola osteria tradizionale nel cuore di Bari Vecchia.',
+    },
+    'la-uascezze': {
+      tag: 'Tradizione',
+      priceNote: '15–30 €',
+      whatToTry: 'Antipasti pugliesi, formaggi locali, polpette e focaccia',
+      atmosphere: 'Accogliente e informale, ideale per una cena tra amici',
+      note: 'Scelta amatissima per scoprire la cucina barese.',
+    },
+    'orecchietteria-san-nicola': {
+      tag: 'Pasta a mano',
+      priceNote: '15–25 €',
+      whatToTry: 'Orecchiette alle cime di rapa e primi di mare',
+      atmosphere: 'Piccola, tradizionale e locale',
+      note: 'Ottimo posto per scoprire la celebre pasta fatta a mano di Bari.',
+    },
+    'al-sorso-preferito': {
+      tag: 'Classico barese',
+      priceNote: '15–25 €',
+      whatToTry: "Spaghetti all'assassina (croccanti e piccanti)",
+      atmosphere: 'Storico locale di quartiere, vivace',
+      note: "Nome noto a Bari per la cucina tradizionale e l'assassina.",
+    },
+    'crudo-al-barese': {
+      tag: 'Crudo e orecchiette',
+      priceNote: 'Classici baresi',
+      whatToTry: 'Crudo di mare e orecchiette con le braciole',
+      atmosphere: 'Cucina barese autentica',
+      note: 'La tua scelta per crudo di mare e orecchiette al braciole.',
+    },
+    'da-michele': {
+      tag: 'Pizza',
+      priceNote: 'Prezzi onesti',
+      whatToTry: 'Pizze classiche',
+      atmosphere: 'Serata pizza informale',
+      note: 'Ottima pizza a prezzi contenuti.',
+    },
+    'chiodo-fisso-bari': {
+      tag: 'Pizza',
+      priceNote: 'Pizzeria di quartiere',
+      whatToTry: 'Pizza a legna',
+      atmosphere: 'Pizzeria casual per le serate a Bari',
+      note: 'Una tappa sicura per la pizza a Bari.',
+    },
+    'santa-rita': {
+      tag: 'Forno storico',
+      priceNote: 'Economico',
+      whatToTry: 'Focaccia barese',
+      atmosphere: 'Icona del centro storico',
+      note: 'Famoso forno di Bari con prezzi accessibili.',
+    },
+    'panificio-fiore': {
+      tag: 'Forno storico (1508)',
+      priceNote: '2–5 €',
+      whatToTry: 'Focaccia barese con pomodori, olive e origano',
+      atmosphere: 'Storico, veloce da asporto',
+      note: 'Strada Palazzo di Città, 38. Uno dei forni più antichi di Bari.',
+    },
+    'panificio-violante': {
+      tag: 'Forno',
+      priceNote: 'Spuntini economici',
+      whatToTry: 'Focaccia e prodotti da forno tradizionali',
+      atmosphere: 'Sosta veloce in forno',
+      note: 'Forno tradizionale noto per focaccia e spuntini.',
+    },
+    'panificio-magda': {
+      tag: 'Preferito studenti',
+      priceNote: 'Economico',
+      whatToTry: 'Focaccia classica al pomodoro',
+      atmosphere: 'Informale e conveniente vicino all’università',
+      note: 'Molto frequentato dagli studenti per focaccia fresca.',
+    },
+    'el-chiringuito': {
+      tag: 'Panzerotti e drink',
+      priceNote: '2–10 €',
+      whatToTry: 'Panzerotti caldi e bevande fresche',
+      atmosphere: 'Ritrovo sul mare informale',
+      note: 'Ideale la sera con gli amici affacciati sul porto vecchio.',
+    },
+    'nderr-la-lanz': {
+      tag: 'Cultura del mare',
+      priceNote: 'Prezzi di mercato',
+      whatToTry: 'Crudo di mare freschissimo',
+      atmosphere: 'Molo storico dei pescatori',
+      note: 'Zona storica dove i locali si ritrovano per il crudo.',
+    },
+    'tropicana-polignano': {
+      tag: 'Caffè e panna',
+      priceNote: 'Gita fuori porta',
+      whatToTry: 'Caffè speciale con panna e limone',
+      atmosphere: 'Bar sul mare molto amato',
+      note: 'Consiglio per Polignano a Mare: caffè con limone e panna.',
+    },
+    sporcamuss: {
+      tag: 'Dolce tipico',
+      priceNote: 'Sfizio dolce',
+      whatToTry: 'Sfoglia calda con crema e zucchero a velo',
+      atmosphere: 'In qualsiasi pasticceria tradizionale di Bari',
+      note: 'Non un locale, ma il dolce barese da provare almeno una volta.',
+    },
+    'basilica-san-nicola': {
+      tag: 'Monumento',
+      priceNote: 'Ingresso libero',
+      whatToTry: 'Architettura romanica e reliquie di San Nicola',
+      atmosphere: 'Storico e iconico',
+      note: 'Tappa imperdibile a Bari Vecchia; museo a parte.',
+    },
+    'castello-svevo': {
+      tag: 'Castello medievale',
+      priceNote: 'Biglietto',
+      whatToTry: 'Cortili, mura e fotografie',
+      atmosphere: 'Imponente fortezza medievale',
+      note: 'Perfetto per storia e architettura ai margini del borgo.',
+    },
+    'cattedrale-san-sabino': {
+      tag: 'Cattedrale',
+      priceNote: 'Ingresso libero',
+      whatToTry: 'Facciata romanica e area archeologica',
+      atmosphere: 'Raccoglimento e storia',
+      note: 'Facile da abbinare a una passeggiata a Bari Vecchia.',
+    },
+    'lungomare-nazario-sauro': {
+      tag: 'Passeggiata al tramonto',
+      priceNote: 'Gratis',
+      whatToTry: 'Passeggiata al tramonto tra i lampioni storici',
+      atmosphere: 'Vista mare e palazzi d’epoca',
+      note: 'Una delle passeggiate più belle di Bari.',
+    },
+    'teatro-petruzzelli': {
+      tag: 'Cultura',
+      priceNote: 'Spettacoli / visite',
+      whatToTry: 'Opera, concerti e facciata',
+      atmosphere: 'Grande teatro storico',
+      note: 'Uno dei teatri più belli d’Italia e simbolo culturale di Bari.',
+    },
+    'piccolo-bar': {
+      tag: 'Bar informale',
+      priceNote: 'Prezzi da bar',
+      whatToTry: 'Drink serali con amici',
+      atmosphere: 'Punto d’incontro conviviale',
+      note: 'Ottimo per una serata informale; verifica orari prima di andare.',
+    },
+    'murat-cocktail-bars': {
+      tag: 'Cocktail e musica',
+      priceNote: 'Prezzi da cocktail bar',
+      whatToTry: 'Cocktail d’autore e dopocena',
+      atmosphere: 'Vita notturna moderna e vivace',
+      note: 'Il quartiere Murat è perfetto per cocktail e musica serale.',
+    },
+  },
+  fr: {
+    nicolaus: {
+      tag: 'Fruits de mer',
+      priceNote: 'Pêche du jour',
+      whatToTry: 'Poissons et fruits de mer frais de Bari',
+      atmosphere: 'Halte marine détendue',
+      note: 'Valeur sûre pour déguster des produits de la mer frais.',
+    },
+    'mastro-ciccio': {
+      tag: 'Street Food',
+      priceNote: '5–15 €',
+      whatToTry: 'Panino au poulpe, burrata et spécialités locales',
+      atmosphere: 'Animé et décontracté pour un déjeuner rapide',
+      note: 'Corso Vittorio Emanuele II, 15. Célèbre pour ses sandwichs des Pouilles.',
+    },
+    'osteria-le-arpie': {
+      tag: 'Tradition',
+      priceNote: '15–30 €',
+      whatToTry: 'Orecchiette, viandes et recettes de Bari',
+      atmosphere: 'Taverne rustique sous voûtes de pierre',
+      note: 'Arco del Carmine, 2. Petite adresse traditionnelle au cœur de Bari Vecchia.',
+    },
+    'la-uascezze': {
+      tag: 'Tradition',
+      priceNote: '15–30 €',
+      whatToTry: 'Antipasti des Pouilles, fromages, boulettes et focaccia',
+      atmosphere: 'Chaleureux, idéal entre amis',
+      note: 'Très apprécié pour découvrir la cuisine de Bari.',
+    },
+    'orecchietteria-san-nicola': {
+      tag: 'Pâtes maison',
+      priceNote: '15–25 €',
+      whatToTry: 'Orecchiette aux fanes de navet et pâtes aux fruits de mer',
+      atmosphere: 'Petit, authentique et local',
+      note: 'Parfait pour découvrir les célèbres pâtes façonnées à la main.',
+    },
+    'al-sorso-preferito': {
+      tag: 'Classique de Bari',
+      priceNote: '15–25 €',
+      whatToTry: "Spaghetti all'assassina (croustillants et relevés)",
+      atmosphere: 'Institution locale pleine de vie',
+      note: "Adresse connue à Bari pour sa cuisine et l'assassina.",
+    },
+    'crudo-al-barese': {
+      tag: 'Crudo & orecchiette',
+      priceNote: 'Classiques locaux',
+      whatToTry: 'Crudo de la mer et orecchiette aux braciole',
+      atmosphere: 'Cuisine de Bari authentique',
+      note: 'Idéal pour les fruits de mer crus et pâtes traditionnelles.',
+    },
+    'da-michele': {
+      tag: 'Pizza',
+      priceNote: 'Prix raisonnables',
+      whatToTry: 'Pizzas classiques',
+      atmosphere: 'Soirée pizza décontractée',
+      note: 'Bonne option pizza à prix doux.',
+    },
+    'chiodo-fisso-bari': {
+      tag: 'Pizza',
+      priceNote: 'Pizzeria de quartier',
+      whatToTry: 'Pizza au feu de bois',
+      atmosphere: 'Ambiance de quartier conviviale',
+      note: 'Une bonne adresse pour une soirée pizza à Bari.',
+    },
+    'santa-rita': {
+      tag: 'Boulangerie célèbre',
+      priceNote: 'Petit budget',
+      whatToTry: 'Focaccia barese',
+      atmosphere: 'Icône de la vieille ville',
+      note: 'Boulangerie réputée de Bari aux tarifs accessibles.',
+    },
+    'panificio-fiore': {
+      tag: 'Boulangerie historique (1508)',
+      priceNote: '2–5 €',
+      whatToTry: 'Focaccia barese tomates, olives et origan',
+      atmosphere: 'Historique, snack rapide à emporter',
+      note: 'Strada Palazzo di Città, 38. L’un des plus anciens fours de Bari.',
+    },
+    'panificio-violante': {
+      tag: 'Boulangerie',
+      priceNote: 'En-cas malins',
+      whatToTry: 'Focaccia et pâtisseries boulangères',
+      atmosphere: 'Pause rapide sur le pouce',
+      note: 'Boulangerie traditionnelle connue pour sa focaccia.',
+    },
+    'panificio-magda': {
+      tag: 'Côté campus',
+      priceNote: 'Petit budget',
+      whatToTry: 'Focaccia classique à la tomate',
+      atmosphere: 'Simple et abordable près de l’université',
+      note: 'Très prisé des étudiants pour sa focaccia fraîche.',
+    },
+    'el-chiringuito': {
+      tag: 'Panzerotti & verres',
+      priceNote: '2–10 €',
+      whatToTry: 'Panzerotti chauds et boissons fraîches',
+      atmosphere: 'Point de rendez-vous marin décontracté',
+      note: 'Super en soirée face au vieux port.',
+    },
+    'nderr-la-lanz': {
+      tag: 'Culture maritime',
+      priceNote: 'Prix du marché',
+      whatToTry: 'Crudo de la mer ultra-frais',
+      atmosphere: 'Quai de pêche historique',
+      note: 'Lieu traditionnel où les locaux dégustent le crudo.',
+    },
+    'tropicana-polignano': {
+      tag: 'Café & crème',
+      priceNote: 'Excursion',
+      whatToTry: 'Café spécial crème et citron',
+      atmosphere: 'Café de bord de mer apprécié',
+      note: 'Recommandation à Polignano a Mare : café citron et crème.',
+    },
+    sporcamuss: {
+      tag: 'Dessert typique',
+      priceNote: 'Douceur',
+      whatToTry: 'Feuilleté tiède à la crème et sucre glace',
+      atmosphere: 'Dans toute pâtisserie traditionnelle de Bari',
+      note: 'La pâtisserie emblématique de Bari à goûter.',
+    },
+    'basilica-san-nicola': {
+      tag: 'Monument',
+      priceNote: 'Entrée libre',
+      whatToTry: 'Architecture romane et reliques de Saint-Nicolas',
+      atmosphere: 'Historique et emblématique',
+      note: 'Incontournable à Bari Vecchia ; musée séparé.',
+    },
+    'castello-svevo': {
+      tag: 'Château médiéval',
+      priceNote: 'Entrée payante',
+      whatToTry: 'Cours, remparts et photos',
+      atmosphere: 'Impressionnante forteresse médiévale',
+      note: 'Parfait pour l’histoire à l’entrée de la vieille ville.',
+    },
+    'cattedrale-san-sabino': {
+      tag: 'Cathédrale',
+      priceNote: 'Entrée libre',
+      whatToTry: 'Façade romane et fouilles souterraines',
+      atmosphere: 'Paisible et chargée d’histoire',
+      note: 'Facile à combiner avec une balade dans Bari Vecchia.',
+    },
+    'lungomare-nazario-sauro': {
+      tag: 'Balade au coucher du soleil',
+      priceNote: 'Gratuit',
+      whatToTry: 'Marche au coucher du soleil sous les lampadaires',
+      atmosphere: 'Vue mer et façades anciennes',
+      note: 'L’une des plus belles promenades de Bari.',
+    },
+    'teatro-petruzzelli': {
+      tag: 'Culture',
+      priceNote: 'Spectacles / visites',
+      whatToTry: 'Opéra, concerts et façade',
+      atmosphere: 'Grand théâtre historique',
+      note: 'L’un des plus beaux théâtres d’Italie.',
+    },
+    'piccolo-bar': {
+      tag: 'Bar décontracté',
+      priceNote: 'Tarifs bar',
+      whatToTry: 'Verres du soir entre amis',
+      atmosphere: 'Lieu de rencontre convivial',
+      note: 'Sympa pour sortir ; vérifiez les horaires avant de venir.',
+    },
+    'murat-cocktail-bars': {
+      tag: 'Cocktails & musique',
+      priceNote: 'Tarifs cocktail bar',
+      whatToTry: 'Cocktails créatifs et fin de soirée',
+      atmosphere: 'Ambiance nocturne moderne',
+      note: 'Le quartier Murat est idéal pour les cocktails en soirée.',
+    },
+  },
+  es: {
+    nicolaus: {
+      tag: 'Marisco',
+      priceNote: 'Pesca fresca',
+      whatToTry: 'Marisco fresco de Bari',
+      atmosphere: 'Parada marinera relajada',
+      note: 'Tu opción para marisco fresco de Bari.',
+    },
+    'mastro-ciccio': {
+      tag: 'Street Food',
+      priceNote: '5–15 €',
+      whatToTry: 'Panino con pulpo, burrata y especialidades locales',
+      atmosphere: 'Informal y animado para comer rápido',
+      note: 'Corso Vittorio Emanuele II, 15. Famoso por sus bocadillos apulianos.',
+    },
+    'osteria-le-arpie': {
+      tag: 'Tradición',
+      priceNote: '15–30 €',
+      whatToTry: 'Orecchiette, carnes y recetas de Bari',
+      atmosphere: 'Taberna rústica bajo arcos de piedra',
+      note: 'Arco del Carmine, 2. Pequeña ostería tradicional en Bari Vecchia.',
+    },
+    'la-uascezze': {
+      tag: 'Tradición',
+      priceNote: '15–30 €',
+      whatToTry: 'Entrantes de Apulia, quesos, albóndigas y focaccia',
+      atmosphere: 'Acogedor e informal para cenar con amigos',
+      note: 'Muy elegido para descubrir la cocina de Bari.',
+    },
+    'orecchietteria-san-nicola': {
+      tag: 'Pasta artesanal',
+      priceNote: '15–25 €',
+      whatToTry: 'Orecchiette con grelos y pasta marinera',
+      atmosphere: 'Pequeño, tradicional y local',
+      note: 'Ideal para probar la famosa pasta hecha a mano de Bari.',
+    },
+    'al-sorso-preferito': {
+      tag: 'Clásico de Bari',
+      priceNote: '15–25 €',
+      whatToTry: "Spaghetti all'assassina (crujientes y picantes)",
+      atmosphere: 'Clásico local con mucha vida',
+      note: "Muy conocido en Bari por su cocina y la assassina.",
+    },
+    'crudo-al-barese': {
+      tag: 'Crudo y orecchiette',
+      priceNote: 'Clásicos locales',
+      whatToTry: 'Crudo de mar y orecchiette con braciole',
+      atmosphere: 'Cocina auténtica de Bari',
+      note: 'Buena elección para marisco crudo y pasta tradicional.',
+    },
+    'da-michele': {
+      tag: 'Pizza',
+      priceNote: 'Precios razonables',
+      whatToTry: 'Pizzas clásicas',
+      atmosphere: 'Noche de pizza informal',
+      note: 'Buena pizza a precios contenidos.',
+    },
+    'chiodo-fisso-bari': {
+      tag: 'Pizza',
+      priceNote: 'Pizzería de barrio',
+      whatToTry: 'Pizza al horno de leña',
+      atmosphere: 'Ambiente casual para las noches en Bari',
+      note: 'Una opción sencilla para cenar pizza.',
+    },
+    'santa-rita': {
+      tag: 'Horno famoso',
+      priceNote: 'Económico',
+      whatToTry: 'Focaccia barese',
+      atmosphere: 'Clásico del casco antiguo',
+      note: 'Horno conocido de Bari con precios asequibles.',
+    },
+    'panificio-fiore': {
+      tag: 'Horno histórico (1508)',
+      priceNote: '2–5 €',
+      whatToTry: 'Focaccia barese con tomate, aceitunas y orégano',
+      atmosphere: 'Histórico, para llevar rápido',
+      note: 'Strada Palazzo di Città, 38. Uno de los hornos más antiguos de Bari.',
+    },
+    'panificio-violante': {
+      tag: 'Horno',
+      priceNote: 'Barato',
+      whatToTry: 'Focaccia y horneados tradicionales',
+      atmosphere: 'Parada rápida en el barrio',
+      note: 'Horno tradicional conocido por su focaccia.',
+    },
+    'panificio-magda': {
+      tag: 'Zona universitaria',
+      priceNote: 'Económico',
+      whatToTry: 'Focaccia clásica de tomate',
+      atmosphere: 'Informal y económico cerca de la universidad',
+      note: 'Favorito de estudiantes por su focaccia recién hecha.',
+    },
+    'el-chiringuito': {
+      tag: 'Panzerotti y copas',
+      priceNote: '2–10 €',
+      whatToTry: 'Panzerotti recién hechos y bebidas frías',
+      atmosphere: 'Punto de encuentro junto al mar',
+      note: 'Genial al atardecer frente al puerto viejo.',
+    },
+    'nderr-la-lanz': {
+      tag: 'Cultura marinera',
+      priceNote: 'Precios de lonja',
+      whatToTry: 'Crudo de mar muy fresco',
+      atmosphere: 'Muelle pesquero histórico',
+      note: 'Zona tradicional donde los locales toman crudo.',
+    },
+    'tropicana-polignano': {
+      tag: 'Café y nata',
+      priceNote: 'Excursión',
+      whatToTry: 'Café especial con nata y limón',
+      atmosphere: 'Cafetería frente al mar',
+      note: 'Recomendación en Polignano a Mare: café con limón y nata.',
+    },
+    sporcamuss: {
+      tag: 'Postre típico',
+      priceNote: 'Dulce',
+      whatToTry: 'Hojaldre tibio con crema y azúcar glas',
+      atmosphere: 'En cualquier pastelería tradicional de Bari',
+      note: 'El dulce clásico de Bari que todos prueban.',
+    },
+    'basilica-san-nicola': {
+      tag: 'Monumento',
+      priceNote: 'Entrada libre',
+      whatToTry: 'Arquitectura románica y reliquias de San Nicolás',
+      atmosphere: 'Histórico e icónico',
+      note: 'Imprescindible en Bari Vecchia; museo aparte.',
+    },
+    'castello-svevo': {
+      tag: 'Castillo medieval',
+      priceNote: 'Entrada de pago',
+      whatToTry: 'Patios, murallas y fotos',
+      atmosphere: 'Imponente fortaleza medieval',
+      note: 'Ideal para amantes de la historia junto al casco antiguo.',
+    },
+    'cattedrale-san-sabino': {
+      tag: 'Catedral',
+      priceNote: 'Entrada libre',
+      whatToTry: 'Fachada románica y zona arqueológica',
+      atmosphere: 'Tranquila e histórica',
+      note: 'Fácil de combinar con un paseo por Bari Vecchia.',
+    },
+    'lungomare-nazario-sauro': {
+      tag: 'Paseo al atardecer',
+      priceNote: 'Gratis',
+      whatToTry: 'Paseo al atardecer bajo las farolas históricas',
+      atmosphere: 'Vistas al mar y edificios clásicos',
+      note: 'Uno de los paseos más bonitos de Bari.',
+    },
+    'teatro-petruzzelli': {
+      tag: 'Cultura',
+      priceNote: 'Funciones / visitas',
+      whatToTry: 'Ópera, conciertos y fachada',
+      atmosphere: 'Gran teatro histórico',
+      note: 'Uno de los teatros más bellos de Italia.',
+    },
+    'piccolo-bar': {
+      tag: 'Bar casual',
+      priceNote: 'Precios de bar',
+      whatToTry: 'Copas por la tarde con amigos',
+      atmosphere: 'Encuentro informal',
+      note: 'Buena opción para salir; confirma horarios antes.',
+    },
+    'murat-cocktail-bars': {
+      tag: 'Cócteles y música',
+      priceNote: 'Precios de coctelería',
+      whatToTry: 'Cócteles de autor y copas nocturnas',
+      atmosphere: 'Ambiente nocturno moderno',
+      note: 'El barrio de Murat es ideal para cócteles y música.',
+    },
+  },
+};
+
+const DISH_TRANSLATIONS = {
+  it: {
+    'dish-focaccia': {
+      name: 'Focaccia barese',
+      desc: 'Impasto soffice con patate, pomodorini, olive e origano.',
+    },
+    'dish-panzerotto': {
+      name: 'Panzerotto',
+      desc: 'Mezzaluna fritta ripiena di pomodoro caldo e mozzarella.',
+    },
+    'dish-orecchiette': {
+      name: 'Orecchiette',
+      desc: 'Pasta fatta a mano tradizionale, soprattutto con cime di rapa.',
+    },
+    'dish-assassina': {
+      name: "Spaghetti all'assassina",
+      desc: 'Spaghetti piccanti al pomodoro risottati in padella fino a diventare croccanti.',
+    },
+    'dish-crudo': {
+      name: 'Crudo di mare',
+      desc: 'Pesce crudo freschissimo, tradizione barese sul porto vecchio.',
+    },
+    'dish-riso-patate-cozze': {
+      name: 'Riso patate e cozze',
+      desc: 'Tiella tradizionale al forno con riso, patate e cozze.',
+    },
+  },
+  fr: {
+    'dish-focaccia': {
+      name: 'Focaccia barese',
+      desc: 'Pâte moelleuse à la pomme de terre, tomates, olives et origan.',
+    },
+    'dish-panzerotto': {
+      name: 'Panzerotto',
+      desc: 'Chausson frit garni de tomate chaude et de mozzarella.',
+    },
+    'dish-orecchiette': {
+      name: 'Orecchiette',
+      desc: 'Pâtes artisanales traditionnelles, surtout aux fanes de navet.',
+    },
+    'dish-assassina': {
+      name: "Spaghetti all'assassina",
+      desc: 'Spaghetti relevés à la tomate saisis à la poêle jusqu’à croustiller.',
+    },
+    'dish-crudo': {
+      name: 'Crudo di mare',
+      desc: 'Fruits de mer crus ultra-frais, tradition du vieux port.',
+    },
+    'dish-riso-patate-cozze': {
+      name: 'Riso patate e cozze',
+      desc: 'Gratin traditionnel au four de riz, pommes de terre et moules.',
+    },
+  },
+  es: {
+    'dish-focaccia': {
+      name: 'Focaccia barese',
+      desc: 'Masa tierna con patata, tomates, aceitunas y orégano.',
+    },
+    'dish-panzerotto': {
+      name: 'Panzerotto',
+      desc: 'Empanadilla frita rellena de tomate caliente y mozzarella.',
+    },
+    'dish-orecchiette': {
+      name: 'Orecchiette',
+      desc: 'Pasta artesanal tradicional, sobre todo con grelos.',
+    },
+    'dish-assassina': {
+      name: "Spaghetti all'assassina",
+      desc: 'Espaguetis picantes de tomate cocinados en sartén hasta quedar crujientes.',
+    },
+    'dish-crudo': {
+      name: 'Crudo di mare',
+      desc: 'Marisco crudo fresco, tradición de Bari junto al puerto viejo.',
+    },
+    'dish-riso-patate-cozze': {
+      name: 'Riso patate e cozze',
+      desc: 'Plato tradicional al horno con arroz, patatas y mejillones.',
+    },
+  },
+};
+
+const FILTER_IDS = [
+  'all',
+  'restaurants',
+  'streetfood',
+  'cafes',
+  'places',
+  'nightlife',
+  'dishes',
 ];
 
 function formatDistance(meters) {
@@ -497,8 +1113,23 @@ function formatDistance(meters) {
 }
 
 export default function BariGuide({ userLocation = null, onBack = null }) {
+  const { lang } = useLanguage();
   const [filter, setFilter] = useState('all');
   const [brokenImages, setBrokenImages] = useState({});
+
+  const shortLang = String(lang || 'en').split('-')[0].toLowerCase();
+  const ui = GUIDE_UI[shortLang] || GUIDE_UI.en;
+  const spotMap = SPOT_TRANSLATIONS[shortLang] || {};
+  const dishMap = DISH_TRANSLATIONS[shortLang] || {};
+
+  const dishes = useMemo(
+    () =>
+      MUST_TRY_DISHES.map((dish) => ({
+        ...dish,
+        ...(dishMap[dish.id] || {}),
+      })),
+    [dishMap]
+  );
 
   const spots = useMemo(() => {
     if (filter === 'dishes') return [];
@@ -509,6 +1140,8 @@ export default function BariGuide({ userLocation = null, onBack = null }) {
 
     return filtered.map((spot) => ({
       ...spot,
+      ...(spotMap[spot.id] || {}),
+      areaLabel: ui.areas[spot.area] || spot.area,
       distanceMeters: userLocation
         ? haversineMeters(
             userLocation.latitude,
@@ -518,41 +1151,39 @@ export default function BariGuide({ userLocation = null, onBack = null }) {
           )
         : null,
     }));
-  }, [filter, userLocation]);
+  }, [filter, spotMap, ui.areas, userLocation]);
 
   return (
     <section style={styles.wrap}>
       <div style={styles.header}>
         <div>
-          <h2 style={styles.title}>Bari &amp; Polignano Guide</h2>
-          <p style={styles.subtitle}>
-            Affordable restaurants, historic bakeries, must-try Barese dishes, hidden gems,
-            nightlife, cafés, and Polignano a Mare favorites.
-          </p>
+          <h2 style={styles.title}><bdi>{ui.title}</bdi></h2>
+          <p style={styles.subtitle}><bdi>{ui.subtitle}</bdi></p>
         </div>
         {onBack && (
           <button type="button" className="bq-sfx-btn" onClick={onBack}>
-            Back to Map
+            {ui.backToMap}
           </button>
         )}
       </div>
 
       <div style={styles.filterRow}>
-        {FILTERS.map((item) => {
-          const active = filter === item.id;
+        {FILTER_IDS.map((id) => {
+          const active = filter === id;
           return (
             <button
-              key={item.id}
+              key={id}
               type="button"
-              onClick={() => setFilter(item.id)}
+              onClick={() => setFilter(id)}
               style={{
                 ...styles.filterBtn,
-                background: active ? '#c05a37' : '#ffffff',
-                color: active ? '#ffffff' : '#2b241d',
-                borderColor: active ? '#c05a37' : '#e6dccb',
+                background: active ? '#d95d39' : '#fffdf9',
+                color: active ? '#ffffff' : '#231914',
+                borderColor: active ? '#a63d20' : '#edd7be',
+                boxShadow: active ? '0 3px 0 #a63d20' : '0 3px 0 #e3c7a8',
               }}
             >
-              {item.label}
+              {ui.filters[id] || id}
             </button>
           );
         })}
@@ -560,12 +1191,12 @@ export default function BariGuide({ userLocation = null, onBack = null }) {
 
       {(filter === 'dishes' || filter === 'all') && (
         <div style={styles.dishesPanel}>
-          <h3 style={styles.dishesTitle}>Must-Try Dishes in Bari</h3>
+          <h3 style={styles.dishesTitle}><bdi>{ui.dishesTitle}</bdi></h3>
           <div style={styles.dishesGrid}>
-            {MUST_TRY_DISHES.map((dish) => (
+            {dishes.map((dish) => (
               <div key={dish.id} style={styles.dishCard}>
-                <strong style={styles.dishName}>{dish.name}</strong>
-                <span style={styles.dishDesc}>{dish.desc}</span>
+                <strong style={styles.dishName}><bdi>{dish.name}</bdi></strong>
+                <span style={styles.dishDesc}><bdi>{dish.desc}</bdi></span>
               </div>
             ))}
           </div>
@@ -592,35 +1223,35 @@ export default function BariGuide({ userLocation = null, onBack = null }) {
                     />
                   ) : (
                     <div style={styles.photoFallback}>
-                      <strong>{spot.area}</strong>
-                      <span>Add {spot.image}</span>
+                      <strong><bdi>{spot.areaLabel}</bdi></strong>
+                      <span>{ui.missingAsset(spot.image)}</span>
                     </div>
                   )}
                 </div>
 
                 <div style={styles.body}>
                   <div style={styles.metaRow}>
-                    <span style={styles.tag}>{spot.tag}</span>
+                    <span style={styles.tag}><bdi>{spot.tag}</bdi></span>
                     <span style={styles.area}>
-                      {spot.area}
+                      <bdi>{spot.areaLabel}</bdi>
                       {dist ? ` • ${dist}` : ''}
                     </span>
                   </div>
 
-                  <h3 style={styles.name}>{spot.name}</h3>
-                  <p style={styles.note}>{spot.note}</p>
+                  <h3 style={styles.name}><bdi>{spot.name}</bdi></h3>
+                  <p style={styles.note}><bdi>{spot.note}</bdi></p>
 
                   {spot.whatToTry && (
                     <div style={styles.detailLine}>
-                      <strong>Try:</strong> {spot.whatToTry}
+                      <strong>{ui.tryLabel}</strong> <bdi>{spot.whatToTry}</bdi>
                     </div>
                   )}
                   {spot.atmosphere && (
                     <div style={styles.detailLine}>
-                      <strong>Vibe:</strong> {spot.atmosphere}
+                      <strong>{ui.vibeLabel}</strong> <bdi>{spot.atmosphere}</bdi>
                     </div>
                   )}
-                  <div style={styles.priceNote}>{spot.priceNote}</div>
+                  <div style={styles.priceNote}><bdi>{spot.priceNote}</bdi></div>
                 </div>
               </article>
             );
@@ -643,21 +1274,22 @@ const styles = {
     alignItems: 'flex-start',
     gap: '12px',
     flexWrap: 'wrap',
-    background: '#ffffff',
-    border: '1px solid #e6dccb',
-    borderRadius: '16px',
+    background: 'linear-gradient(135deg, #fffdf9 0%, #fff4e4 100%)',
+    border: '2px solid #edd7be',
+    borderRadius: '20px',
     padding: '18px 20px',
-    boxShadow: '0 2px 8px rgba(43, 36, 29, 0.05)',
+    boxShadow: '0 6px 0 #ead0b5, 0 8px 24px rgba(35, 25, 20, 0.08)',
   },
   title: {
     margin: 0,
     fontSize: '1.35rem',
-    color: '#2b241d',
+    fontWeight: 800,
+    color: '#231914',
   },
   subtitle: {
     margin: '6px 0 0',
     fontSize: '0.92rem',
-    color: '#6b5e52',
+    color: '#6b584c',
     maxWidth: '680px',
   },
   filterRow: {
@@ -668,22 +1300,24 @@ const styles = {
   filterBtn: {
     padding: '8px 14px',
     borderRadius: '999px',
-    border: '1px solid #e6dccb',
+    border: '2px solid #edd7be',
     fontSize: '0.84rem',
-    fontWeight: 700,
+    fontWeight: 800,
     cursor: 'pointer',
+    transition: 'transform 0.12s ease, box-shadow 0.12s ease',
   },
   dishesPanel: {
     background: '#fffdf9',
-    border: '1px solid #e6dccb',
-    borderRadius: '16px',
+    border: '2px solid #edd7be',
+    borderRadius: '20px',
     padding: '16px 18px',
-    boxShadow: '0 2px 8px rgba(43, 36, 29, 0.04)',
+    boxShadow: '0 4px 0 #e3c7a8',
   },
   dishesTitle: {
     margin: '0 0 10px',
     fontSize: '1.05rem',
-    color: '#1f5e6b',
+    fontWeight: 800,
+    color: '#096c75',
   },
   dishesGrid: {
     display: 'grid',
@@ -691,20 +1325,20 @@ const styles = {
     gap: '10px',
   },
   dishCard: {
-    background: '#f8f5f0',
-    border: '1px solid #e6dccb',
-    borderRadius: '12px',
+    background: '#fdf6ec',
+    border: '1.5px solid #edd7be',
+    borderRadius: '14px',
     padding: '10px 12px',
     display: 'flex',
     flexDirection: 'column',
     gap: '3px',
   },
   dishName: {
-    color: '#c05a37',
+    color: '#a63d20',
     fontSize: '0.9rem',
   },
   dishDesc: {
-    color: '#6b5e52',
+    color: '#6b584c',
     fontSize: '0.82rem',
     lineHeight: 1.4,
   },
@@ -715,16 +1349,16 @@ const styles = {
   },
   card: {
     background: '#ffffff',
-    border: '1px solid #e6dccb',
-    borderRadius: '16px',
+    border: '2px solid #edd7be',
+    borderRadius: '18px',
     overflow: 'hidden',
-    boxShadow: '0 2px 8px rgba(43, 36, 29, 0.05)',
+    boxShadow: '0 4px 0 #e3c7a8',
     display: 'flex',
     flexDirection: 'column',
   },
   photoBox: {
     height: '165px',
-    background: '#f1ebe1',
+    background: '#fdf6ec',
     overflow: 'hidden',
   },
   photo: {
@@ -740,7 +1374,7 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     gap: '4px',
-    color: '#6b5e52',
+    color: '#6b584c',
     fontSize: '0.82rem',
     padding: '12px',
     textAlign: 'center',
@@ -760,27 +1394,29 @@ const styles = {
     flexWrap: 'wrap',
   },
   tag: {
-    background: '#fcebe4',
-    color: '#c05a37',
+    background: '#fdebe2',
+    color: '#a63d20',
     fontSize: '0.74rem',
-    fontWeight: 700,
+    fontWeight: 800,
     padding: '3px 9px',
     borderRadius: '999px',
+    transform: 'rotate(-2deg)',
   },
   area: {
     fontSize: '0.78rem',
-    color: '#1f5e6b',
-    fontWeight: 700,
+    color: '#096c75',
+    fontWeight: 800,
   },
   name: {
     margin: '2px 0 0',
     fontSize: '1.05rem',
-    color: '#2b241d',
+    fontWeight: 800,
+    color: '#231914',
   },
   note: {
     margin: 0,
     fontSize: '0.86rem',
-    color: '#6b5e52',
+    color: '#6b584c',
     lineHeight: 1.45,
   },
   detailLine: {
@@ -792,7 +1428,7 @@ const styles = {
     marginTop: 'auto',
     paddingTop: '6px',
     fontSize: '0.78rem',
-    fontWeight: 700,
-    color: '#1f5e6b',
+    fontWeight: 800,
+    color: '#096c75',
   },
 };
