@@ -14,7 +14,7 @@ import { useVoiceGuide } from './hooks/useVoiceGuide';
 import { useLanguage } from './providers/LanguageProvider';
 import { useAuth } from './providers/AuthProvider';
 import { playArrival, playWin, playWrong } from './utils/sfx';
-
+import WelcomeBanner from './components/WelcomeBanner';
 const API_BASE = 'http://localhost:5000/api';
 const POINTS_PER_QUESTION = 5;
 
@@ -203,6 +203,7 @@ export default function App() {
   const prevAuthUserIdRef = useRef(null);
 
   const [showWelcome, setShowWelcome] = useState(true);
+  const [showWelcomeBanner, setShowWelcomeBanner] = useState(true);
   const [activeTab, setActiveTab] = useState('map');
   const [showCertificate, setShowCertificate] = useState(false);
   const [pois, setPois] = useState([]);
@@ -651,6 +652,13 @@ export default function App() {
           >
             {error}
           </div>
+        )}
+        {showWelcomeBanner && activeTab === 'map' && (
+          <WelcomeBanner
+            user={activeUser}
+            onStartMissions={() => setActiveTab('missions')}
+            onDismiss={() => setShowWelcomeBanner(false)}
+          />
         )}
 
         <div className={`bq-hud ${tourStep === 2 ? 'bq-tour-spotlight' : ''}`}>
