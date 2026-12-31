@@ -8,43 +8,25 @@ const NUMBER_WORDS = {
   3: ['4', 'four', 'fourth', 'quatre', 'quatrième', 'quattro', 'quarto', 'cuatro', 'vier']
 };
 
-function pickVoiceForLocale(locale) {
-  if (!('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices() || [];
-  if (voices.length === 0) return null;
+const SLUG_MAP = [
+  { slug: 'piazza-mercantile', keys: ['piazza mercantile', 'colonna della giustizia'] },
+  { slug: 'basilica-san-nicola', keys: ['basilica di san nicola', 'san nicola'] },
+  { slug: 'castello-normanno-svevo', keys: ['castello normanno', 'castello'] },
+  { slug: 'teatro-petruzzelli', keys: ['petruzzelli'] },
+  { slug: 'chiesa-russa', keys: ['chiesa russa'] },
+  { slug: 'piazza-del-ferrarese', keys: ['ferrarese'] },
+  { slug: 'lungomare-nazario-sauro', keys: ['lungomare', 'sauro'] },
+  { slug: 'strada-delle-orecchiette', keys: ['orecchiette'] },
+  { slug: 'cattedrale-san-sabino', keys: ['san sabino', 'cattedrale'] },
+  { slug: 'pane-e-pomodoro', keys: ['pane e pomodoro'] }
+];
 
-  const normalized = (locale || 'en-US').toLowerCase();
-  const shortLang = normalized.split('-')[0];
-
-  const scored = voices
-    .filter((v) => {
-      const vl = (v.lang || '').toLowerCase();
-      return vl === normalized || vl.startsWith(`${shortLang}-`) || vl === shortLang;
-    })
-    .map((v) => {
-      const name = (v.name || '').toLowerCase();
-      const vl = (v.lang || '').toLowerCase();
-      let score = 0;
-      if (vl === normalized) score += 10;
-      else if (vl.startsWith(`${shortLang}-`)) score += 6;
-      if (name.includes('natural') || name.includes('neural') || name.includes('online')) score += 12;
-      if (name.includes('google') || name.includes('microsoft')) score += 6;
-      if (v.localService) score += 1;
-      return { voice: v, score };
-    })
-    .sort((a, b) => b.score - a.score);
-
-  return scored[0]?.voice || null;
-}
-
-function cleanNarrationText(text) {
-  return String(text || '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/[•·|]/g, ', ')
-    .replace(/\s*—\s*/g, ', ')
-    .replace(/\s+/g, ' ')
-    .replace(/\s+([.,!?;:])/g, '$1')
-    .trim();
+function resolveAudioSlug(text) {
+  const hay = String(text || '').toLowerCase();
+  for (const entry of SLUG_MAP) {
+    if (entry.keys.some((k) => hay.includes(k))) return entry.slug;
+  }
+  return 'piazza-mercantile';
 }
 
 export function useVoiceGuide() {
@@ -52,105 +34,90 @@ export function useVoiceGuide() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [lastTranscript, setLastTranscript] = useState('');
-  const recognitionRef = useRef(null);
-  const utteranceRef = useRef(null);
+  const [hasVoiceForLocale] = useState(true);
+  const [voiceWarning, setVoiceWarning] = useState('');
 
-  useEffect(() => {
-    if (!('speechSynthesis' in window)) return undefined;
-    const handleVoicesChanged = () => {
-      window.speechSynthesis.getVoices();
-    };
-    window.speechSynthesis.addEventListener('voiceschanged', handleVoicesChanged);
-    handleVoicesChanged();
-    return () => {
-      window.speechSynthesis.removeEventListener('voiceschanged', handleVoicesChanged);
-      window.speechSynthesis.cancel();
-    };
-  }, []);
+  const recognitionRef = useRef(null);
+  const audioRef = useRef(null);
+  const onEndRef = useRef(null);
 
   const stopSpeaking = useCallback(() => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+    const current = audioRef.current;
+    audioRef.current = null;
+    if (current) {
+      current.onplay = null;
+      current.onended = null;
+      current.onerror = null;
+      current.pause();
+      current.currentTime = 0;
     }
-    utteranceRef.current = null;
+    onEndRef.current = null;
     setIsSpeaking(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      const current = audioRef.current;
+      audioRef.current = null;
+      if (current) {
+        current.onplay = null;
+        current.onended = null;
+        current.onerror = null;
+        current.pause();
+      }
+    };
   }, []);
 
   const speak = useCallback(
     (text, onEnd) => {
-      const cleaned = cleanNarrationText(text);
-      if (!('speechSynthesis' in window) || !cleaned) {
-        onEnd?.();
-        return;
-      }
+      stopSpeaking();
+      setVoiceWarning('');
+      onEndRef.current = typeof onEnd === 'function' ? onEnd : null;
 
-      window.speechSynthesis.cancel();
+      const slug = resolveAudioSlug(text);
+      const audio = new Audio(`/audio/${slug}.wav`);
+      audioRef.current = audio;
 
-      const matchedVoice = pickVoiceForLocale(speechLocale);
-      const chunks = cleaned.match(/[^.!?]+[.!?]?/g) || [cleaned];
-      let idx = 0;
-
-      const playNext = () => {
-        if (idx >= chunks.length) {
-          utteranceRef.current = null;
-          setIsSpeaking(false);
-          onEnd?.();
-          return;
-        }
-
-        const part = chunks[idx++].trim();
-        if (!part) {
-          playNext();
-          return;
-        }
-
-        const utterance = new SpeechSynthesisUtterance(part);
-        utterance.lang = matchedVoice?.lang || speechLocale || 'en-US';
-        if (matchedVoice) {
-          utterance.voice = matchedVoice;
-        }
-        utterance.rate = utterance.lang.toLowerCase().startsWith('it') ? 0.92 : 0.95;
-        utterance.pitch = 1.0;
-        utterance.volume = 1.0;
-
-        utterance.onstart = () => setIsSpeaking(true);
-        utterance.onend = playNext;
-        utterance.onerror = () => {
-          utteranceRef.current = null;
-          setIsSpeaking(false);
-          onEnd?.();
-        };
-
-        utteranceRef.current = utterance;
-        window.speechSynthesis.speak(utterance);
+      const finish = (warningMsg = '') => {
+        if (audioRef.current !== audio) return;
+        audioRef.current = null;
+        setIsSpeaking(false);
+        if (warningMsg) setVoiceWarning(warningMsg);
+        const cb = onEndRef.current;
+        onEndRef.current = null;
+        cb?.();
       };
 
-      playNext();
+      audio.onplay = () => {
+        if (audioRef.current === audio) setIsSpeaking(true);
+      };
+      audio.onended = () => finish('');
+      audio.onerror = () => finish(`Missing or unreadable /audio/${slug}.wav`);
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => finish(`Playback blocked for /audio/${slug}.wav`));
+      }
     },
-    [speechLocale]
+    [stopSpeaking]
   );
 
   const listenForOption = useCallback(
     (options, onMatchedIndex) => {
-      const SpeechRecognition =
-        window.SpeechRecognition || window.webkitSpeechRecognition;
-
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
         alert('Speech recognition is not supported in this browser. Try Chrome or Edge.');
         return;
       }
-
       stopSpeaking();
       const recognition = new SpeechRecognition();
-      recognition.lang = speechLocale;
+      recognition.lang = speechLocale || 'en-US';
       recognition.interimResults = false;
       recognition.maxAlternatives = 3;
       recognitionRef.current = recognition;
-
       recognition.onstart = () => setIsListening(true);
       recognition.onend = () => setIsListening(false);
       recognition.onerror = () => setIsListening(false);
-
       recognition.onresult = (event) => {
         const transcript = Array.from(event.results[0])
           .map((alt) => alt.transcript.toLowerCase().trim())
@@ -164,9 +131,8 @@ export function useVoiceGuide() {
             return;
           }
         }
-
         for (let idx = 0; idx < options.length; idx++) {
-          const optWords = options[idx]
+          const optWords = String(options[idx] || '')
             .toLowerCase()
             .split(/\W+/)
             .filter((w) => w.length > 3);
@@ -176,7 +142,6 @@ export function useVoiceGuide() {
           }
         }
       };
-
       recognition.start();
     },
     [speechLocale, stopSpeaking]
@@ -188,6 +153,8 @@ export function useVoiceGuide() {
     isSpeaking,
     listenForOption,
     isListening,
-    lastTranscript
+    lastTranscript,
+    hasVoiceForLocale,
+    voiceWarning
   };
 }

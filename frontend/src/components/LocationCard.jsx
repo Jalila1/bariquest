@@ -7,7 +7,8 @@ import {
   Sparkles,
   Coffee,
   ChevronRight,
-  Compass
+  Compass,
+  Lock
 } from 'lucide-react';
 import { useLanguage } from '../providers/LanguageProvider';
 import { haversineMeters } from '../hooks/useGeolocation';
@@ -112,11 +113,20 @@ function buildStoryChapters(poi) {
   }));
 }
 
+function formatDistance(meters) {
+  if (meters === null || meters === undefined) return null;
+  if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+  return `${meters} m`;
+}
+
 export default function LocationCard({
   poi,
   quest,
   isCompletedOpen,
   userPosition,
+  geoStatus = 'default',
+  strictGeofence = true,
+  isUnlocked = false,
   justArrived,
   voice,
   onSimulateArrival,
@@ -142,6 +152,7 @@ export default function LocationCard({
       : STORY_HEADINGS[shortLang] || STORY_HEADINGS.en;
   const stopLabel = STOP_LABELS[shortLang] || STOP_LABELS.en;
 
+  const unlockRadius = poi.unlock_radius_meters || 60;
   const distMeters = userPosition
     ? Math.round(
         haversineMeters(
@@ -153,7 +164,8 @@ export default function LocationCard({
       )
     : null;
 
-  const isNearby = distMeters !== null && distMeters <= 250;
+  const isNearby = distMeters !== null && distMeters <= unlockRadius;
+  const canOpenQuiz = Boolean(quest) && (isUnlocked || isCompletedOpen);
   const chapters = buildStoryChapters(poi);
   const activeChapter = chapters[chapterIdx] || chapters[0];
   const cuteTip = getCuteTip(poi, shortLang);
@@ -186,9 +198,9 @@ export default function LocationCard({
               <Compass size={13} />
               <bdi>{t('questPlaceTag') || poi.category}</bdi>
             </span>
-            {isNearby && (
-              <span style={styles.pillSoft}>
-                {t('nearbyTag')} ({distMeters} m)
+            {distMeters !== null && (
+              <span style={isNearby ? styles.pillSoft : styles.pillLocked}>
+                {formatDistance(distMeters)} ({unlockRadius} m)
               </span>
             )}
             {isCompletedOpen && (
@@ -223,15 +235,35 @@ export default function LocationCard({
           {quest && (
             <button
               type="button"
-              onClick={() => onOpenQuiz?.(quest, poi)}
-              style={styles.primaryBtn}
+              disabled={!canOpenQuiz}
+              onClick={() => canOpenQuiz && onOpenQuiz?.(quest, poi)}
+              style={{
+                ...styles.primaryBtn,
+                opacity: canOpenQuiz ? 1 : 0.55,
+                cursor: canOpenQuiz ? 'pointer' : 'not-allowed'
+              }}
+              title={
+                canOpenQuiz
+                  ? undefined
+                  : `Move within ${unlockRadius} m (or simulate arrival) to unlock`
+              }
             >
-              {t('openMissionQuiz') || 'Start Quiz'}
-              <ChevronRight size={16} />
+              {canOpenQuiz ? <ChevronRight size={16} /> : <Lock size={15} />}
+              {canOpenQuiz
+                ? (t('openMissionQuiz') || 'Start Quiz')
+                : `Locked (${formatDistance(distMeters) ?? 'No GPS'})`}
             </button>
           )}
         </div>
       </div>
+
+      {strictGeofence && !canOpenQuiz && (
+        <div style={styles.lockNotice}>
+          {geoStatus === 'default'
+            ? `Waiting for GPS fix. Move within ${unlockRadius} m of ${poi.name} or use Simulate Arrival for the demo.`
+            : `You are ${formatDistance(distMeters) ?? 'outside range'} from ${poi.name} (unlock radius: ${unlockRadius} m). Quiz stays locked until you arrive or simulate arrival.`}
+        </div>
+      )}
 
       <div style={styles.storySection}>
         <div style={styles.storyHeader}>
@@ -322,6 +354,14 @@ const styles = {
     padding: '4px 10px',
     borderRadius: '999px'
   },
+  pillLocked: {
+    fontSize: '0.78rem',
+    fontWeight: 700,
+    background: '#fee2e2',
+    color: '#991b1b',
+    padding: '4px 10px',
+    borderRadius: '999px'
+  },
   pillDone: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -381,8 +421,17 @@ const styles = {
     borderRadius: '999px',
     padding: '9px 16px',
     fontWeight: 800,
-    fontSize: '0.88rem',
-    cursor: 'pointer'
+    fontSize: '0.88rem'
+  },
+  lockNotice: {
+    marginTop: '12px',
+    background: '#fff1f2',
+    border: '1px solid #fecdd3',
+    color: '#9f1239',
+    borderRadius: '12px',
+    padding: '9px 12px',
+    fontSize: '0.86rem',
+    fontWeight: 600
   },
   storySection: { marginTop: '14px' },
   storyHeader: {

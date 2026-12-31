@@ -15,6 +15,7 @@ import { useLanguage } from './providers/LanguageProvider';
 import { useAuth } from './providers/AuthProvider';
 import { playArrival, playWin, playWrong } from './utils/sfx';
 import WelcomeBanner from './components/WelcomeBanner';
+
 const API_BASE = 'http://localhost:5000/api';
 const POINTS_PER_QUESTION = 5;
 
@@ -206,6 +207,7 @@ export default function App() {
   const [showWelcomeBanner, setShowWelcomeBanner] = useState(true);
   const [activeTab, setActiveTab] = useState('map');
   const [showCertificate, setShowCertificate] = useState(false);
+  const [strictGeofence, setStrictGeofence] = useState(true);
   const [pois, setPois] = useState([]);
   const [quests, setQuests] = useState([]);
   const [progress, setProgress] = useState([]);
@@ -334,7 +336,14 @@ export default function App() {
     setJustArrivedPoiId(poi.id);
   }, []);
 
-  const { position, simulateMoveTo } = useGeolocation(pois, handleEnterPoi);
+  const {
+    position,
+    geoStatus,
+    isSimulated,
+    isPoiUnlocked,
+    simulateMoveTo,
+    useRealGps
+  } = useGeolocation(pois, handleEnterPoi, { strictGeofence });
 
   const localPoints = progress.reduce(
     (sum, p) => sum + Number(p.points_earned || 0),
@@ -510,10 +519,27 @@ export default function App() {
     [voice]
   );
 
-  const handleOpenQuiz = useCallback((quest, poi) => {
-    if (poi) setSelectedPoi(poi);
-    if (quest) setActiveQuiz(quest);
-  }, []);
+  const handleOpenQuiz = useCallback(
+    (quest, poi) => {
+      if (!quest) return;
+      const targetPoi = poi || pois.find((p) => p.id === quest.poi_id) || selectedPoi;
+      const alreadyDone = completedQuestIds.has(quest.id);
+      const unlocked = targetPoi ? isPoiUnlocked(targetPoi) : !strictGeofence;
+
+      if (strictGeofence && !alreadyDone && !unlocked) {
+        const radius = targetPoi?.unlock_radius_meters || 60;
+        setError(
+          `Move within ${radius} m of ${targetPoi?.name || 'this landmark'} (or click Simulate Arrival / switch to Demo mode) to unlock the quiz.`
+        );
+        return;
+      }
+
+      setError('');
+      if (targetPoi) setSelectedPoi(targetPoi);
+      setActiveQuiz(quest);
+    },
+    [pois, selectedPoi, completedQuestIds, isPoiUnlocked, strictGeofence]
+  );
 
   const handleCloseQuiz = useCallback(() => {
     setActiveQuiz(null);
@@ -527,6 +553,7 @@ export default function App() {
       simulateMoveTo(poi);
       setSelectedPoi(poi);
       setJustArrivedPoiId(poi.id);
+      setError('');
       const textToSpeak = `${poi.name}. ${poi.story || poi.description || ''}`.trim();
       if (textToSpeak && voice?.speak) {
         voice.stopSpeaking?.();
@@ -696,6 +723,30 @@ export default function App() {
             )}
             <button
               type="button"
+              className={`bq-sfx-btn ${strictGeofence ? '' : 'bq-sfx-btn--primary'}`}
+              onClick={() => {
+                setStrictGeofence((prev) => !prev);
+                setError('');
+              }}
+              title="Toggle strict GPS geofence locking vs Demo mode"
+            >
+              {strictGeofence ? 'Geofence: Strict' : 'Geofence: Demo'}
+            </button>
+            {isSimulated && (
+              <button
+                type="button"
+                className="bq-sfx-btn"
+                onClick={() => {
+                  useRealGps();
+                  setJustArrivedPoiId(null);
+                  setArrivalToast('');
+                }}
+              >
+                Use Real GPS
+              </button>
+            )}
+            <button
+              type="button"
               className={`bq-sfx-btn ${activeTab === 'guide' ? 'bq-sfx-btn--primary' : ''} ${
                 tourStep === 3 ? 'bq-tour-spotlight' : ''
               }`}
@@ -844,14 +895,13 @@ export default function App() {
                   quest={selectedQuest}
                   isCompletedOpen={selectedQuest ? completedQuestIds.has(selectedQuest.id) : false}
                   userPosition={position}
+                  geoStatus={geoStatus}
+                  strictGeofence={strictGeofence}
+                  isUnlocked={isPoiUnlocked(selectedPoi)}
                   justArrived={justArrivedPoiId === selectedPoi.id}
                   voice={voice}
                   onSimulateArrival={handleSimulateArrival}
-                  onOpenQuiz={() => {
-                    if (selectedQuest) {
-                      setActiveQuiz(selectedQuest);
-                    }
-                  }}
+                  onOpenQuiz={handleOpenQuiz}
                 />
               </div>
             )}
@@ -878,8 +928,11 @@ export default function App() {
               const poi = pois.find((p) => p.id === quest.poi_id);
               const pct = getQuestPct(quest);
               const done = pct >= 100;
+              const unlocked = poi ? isPoiUnlocked(poi) : !strictGeofence;
+              const canStart = done || unlocked;
               const questMaxPoints =
                 Math.max(1, getQuestQuestionCount(quest)) * POINTS_PER_QUESTION;
+
               return (
                 <div
                   key={quest.id}
@@ -902,18 +955,37 @@ export default function App() {
                       <bdi>{quest.description}</bdi>
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="bq-btn-game"
-                    onClick={() => handleOpenQuiz(quest, poi)}
-                    style={{
-                      background: done ? '#1b7f4b' : '#c05a37',
-                      color: '#fff',
-                      padding: '10px 16px'
-                    }}
-                  >
-                    {done ? 'Replay Quiz' : t('openMissionQuiz') || 'Start Quiz'}
-                  </button>
+
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    {poi && (
+                      <button
+                        type="button"
+                        className="bq-sfx-btn"
+                        onClick={() => handleSimulateArrival(poi)}
+                      >
+                        Simulate Arrival
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!canStart}
+                      className="bq-btn-game"
+                      onClick={() => handleOpenQuiz(quest, poi)}
+                      style={{
+                        background: done ? '#1b7f4b' : '#c05a37',
+                        color: '#fff',
+                        padding: '10px 16px',
+                        opacity: canStart ? 1 : 0.55,
+                        cursor: canStart ? 'pointer' : 'not-allowed'
+                      }}
+                    >
+                      {done
+                        ? 'Replay Quiz'
+                        : canStart
+                          ? (t('openMissionQuiz') || 'Start Quiz')
+                          : 'Locked'}
+                    </button>
+                  </div>
                 </div>
               );
             })}

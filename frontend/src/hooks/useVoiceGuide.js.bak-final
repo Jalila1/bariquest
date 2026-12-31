@@ -1,0 +1,265 @@
+﻿import { useState, useRef, useEffect, useCallback } from 'react';
+import { useLanguage } from '../providers/LanguageProvider';
+
+const NUMBER_WORDS = {
+  0: ['0', '1', 'one', 'first', 'un', 'une', 'premier', 'première', 'uno', 'primo', 'prima', 'eins', 'erste'],
+  1: ['2', 'two', 'second', 'deux', 'deuxième', 'due', 'secondo', 'seconda', 'dos', 'segundo', 'zwei', 'zweite'],
+  2: ['3', 'three', 'third', 'trois', 'troisième', 'tre', 'terzo', 'terza', 'tres', 'tercero', 'drei', 'dritte'],
+  3: ['4', 'four', 'fourth', 'quatre', 'quatrième', 'quattro', 'quarto', 'cuatro', 'vier']
+};
+
+function getMatchingVoices(locale) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (voices.length === 0) return [];
+
+  const normalized = (locale || 'en-US').toLowerCase();
+  const shortLang = normalized.split('-')[0];
+
+  return voices
+    .filter((v) => {
+      const vl = (v.lang || '').toLowerCase();
+      return vl === normalized || vl.startsWith(`${shortLang}-`) || vl === shortLang;
+    })
+    .map((v) => {
+      const name = (v.name || '').toLowerCase();
+      const vl = (v.lang || '').toLowerCase();
+      let score = 0;
+      if (vl === normalized) score += 10;
+      else if (vl.startsWith(`${shortLang}-`)) score += 6;
+      if (name.includes('natural') || name.includes('neural') || name.includes('online')) score += 12;
+      if (name.includes('google') || name.includes('microsoft')) score += 6;
+      if (v.localService) score += 1;
+      return { voice: v, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.voice);
+}
+
+function pickVoiceForLocale(locale) {
+  const matches = getMatchingVoices(locale);
+  return matches[0] || null;
+}
+
+function cleanNarrationText(text) {
+  return String(text || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[•·|]/g, ', ')
+    .replace(/\s*—\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .trim();
+}
+
+export function useVoiceGuide() {
+  const { speechLocale } = useLanguage();
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [lastTranscript, setLastTranscript] = useState('');
+  const [hasVoiceForLocale, setHasVoiceForLocale] = useState(true);
+  const [voiceWarning, setVoiceWarning] = useState('');
+
+  const recognitionRef = useRef(null);
+  const utteranceRef = useRef(null);
+  const sessionIdRef = useRef(0);
+  const timerRef = useRef(null);
+
+  const refreshVoiceAvailability = useCallback(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setHasVoiceForLocale(false);
+      return;
+    }
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) {
+      // Voices may still be loading asynchronously on first mount
+      setHasVoiceForLocale(true);
+      return;
+    }
+    const matches = getMatchingVoices(speechLocale);
+    setHasVoiceForLocale(matches.length > 0);
+  }, [speechLocale]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
+
+    const handleVoicesChanged = () => {
+      refreshVoiceAvailability();
+    };
+
+    window.speechSynthesis.addEventListener('voiceschanged', handleVoicesChanged);
+    refreshVoiceAvailability();
+
+    return () => {
+      window.speechSynthesis.removeEventListener('voiceschanged', handleVoicesChanged);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      sessionIdRef.current += 1;
+      window.speechSynthesis.cancel();
+    };
+  }, [refreshVoiceAvailability]);
+
+  const stopSpeaking = useCallback(() => {
+    sessionIdRef.current += 1;
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    utteranceRef.current = null;
+    setIsSpeaking(false);
+  }, []);
+
+  const speak = useCallback(
+    (text, onEnd) => {
+      const cleaned = cleanNarrationText(text);
+      if (typeof window === 'undefined' || !('speechSynthesis' in window) || !cleaned) {
+        setVoiceWarning('Audio narration is unavailable in this browser.');
+        onEnd?.();
+        return;
+      }
+
+      stopSpeaking();
+      const currentSession = sessionIdRef.current;
+      setVoiceWarning('');
+
+      const targetLocale = speechLocale || 'en-US';
+      const chunks = cleaned.match(/[^.!?]+[.!?]?/g) || [cleaned];
+      let idx = 0;
+
+      const startChunks = () => {
+        if (sessionIdRef.current !== currentSession) return;
+
+        const matchedVoice = pickVoiceForLocale(targetLocale);
+        const voicesLoaded = (window.speechSynthesis.getVoices() || []).length > 0;
+        if (voicesLoaded && !matchedVoice) {
+          setHasVoiceForLocale(false);
+          setVoiceWarning(`No installed voice for ${targetLocale}; using browser fallback.`);
+        } else {
+          setHasVoiceForLocale(true);
+        }
+
+        const playNext = () => {
+          if (sessionIdRef.current !== currentSession) return;
+
+          if (idx >= chunks.length) {
+            utteranceRef.current = null;
+            setIsSpeaking(false);
+            onEnd?.();
+            return;
+          }
+
+          const part = chunks[idx++].trim();
+          if (!part) {
+            playNext();
+            return;
+          }
+
+          const utterance = new SpeechSynthesisUtterance(part);
+          utterance.lang = matchedVoice?.lang || targetLocale;
+          if (matchedVoice) {
+            utterance.voice = matchedVoice;
+          }
+          utterance.rate = utterance.lang.toLowerCase().startsWith('it') ? 0.92 : 0.95;
+          utterance.pitch = 1.0;
+          utterance.volume = 1.0;
+
+          utterance.onstart = () => {
+            if (sessionIdRef.current === currentSession) {
+              setIsSpeaking(true);
+            }
+          };
+
+          utterance.onend = () => {
+            if (sessionIdRef.current === currentSession) {
+              playNext();
+            }
+          };
+
+          utterance.onerror = (event) => {
+            if (sessionIdRef.current !== currentSession) return;
+            if (event?.error === 'canceled' || event?.error === 'interrupted') return;
+            utteranceRef.current = null;
+            setIsSpeaking(false);
+            setVoiceWarning('Speech playback failed for this language.');
+            onEnd?.();
+          };
+
+          utteranceRef.current = utterance;
+          window.speechSynthesis.resume();
+          window.speechSynthesis.speak(utterance);
+        };
+
+        playNext();
+      };
+
+      // Resume and start synchronously inside the user gesture so Chromium does not drop speechSynthesis
+      window.speechSynthesis.resume();
+      startChunks();
+    },
+    [speechLocale, stopSpeaking]
+  );
+
+  const listenForOption = useCallback(
+    (options, onMatchedIndex) => {
+      const SpeechRecognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      if (!SpeechRecognition) {
+        alert('Speech recognition is not supported in this browser. Try Chrome or Edge.');
+        return;
+      }
+
+      stopSpeaking();
+      const recognition = new SpeechRecognition();
+      recognition.lang = speechLocale || 'en-US';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 3;
+      recognitionRef.current = recognition;
+
+      recognition.onstart = () => setIsListening(true);
+      recognition.onend = () => setIsListening(false);
+      recognition.onerror = () => setIsListening(false);
+
+      recognition.onresult = (event) => {
+        const transcript = Array.from(event.results[0])
+          .map((alt) => alt.transcript.toLowerCase().trim())
+          .join(' ');
+        setLastTranscript(transcript);
+
+        for (let idx = 0; idx < options.length; idx++) {
+          const keywords = NUMBER_WORDS[idx] || [];
+          if (keywords.some((kw) => new RegExp(`\\b${kw}\\b`, 'i').test(transcript))) {
+            onMatchedIndex(idx);
+            return;
+          }
+        }
+
+        for (let idx = 0; idx < options.length; idx++) {
+          const optWords = String(options[idx] || '')
+            .toLowerCase()
+            .split(/\W+/)
+            .filter((w) => w.length > 3);
+          if (optWords.some((w) => transcript.includes(w))) {
+            onMatchedIndex(idx);
+            return;
+          }
+        }
+      };
+
+      recognition.start();
+    },
+    [speechLocale, stopSpeaking]
+  );
+
+  return {
+    speak,
+    stopSpeaking,
+    isSpeaking,
+    listenForOption,
+    isListening,
+    lastTranscript,
+    hasVoiceForLocale,
+    voiceWarning
+  };
+}

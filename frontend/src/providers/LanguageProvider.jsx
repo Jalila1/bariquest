@@ -538,5 +538,18 @@ export function LanguageProvider({ children }) {
 }
 
 export function useLanguage() {
-  return useContext(LanguageContext);
+  const ctx = useContext(LanguageContext);
+  if (!ctx) {
+    return {
+      lang: 'en',
+      setLang: () => {},
+      speechLocale: 'en-US',
+      optionWord: 'Option',
+      spokenPrefix: 'Option',
+      isRtl: false,
+      languages: TOURIST_LANGUAGES,
+      t: (key) => UI_STRINGS.en[key] || key
+    };
+  }
+  return ctx;
 }

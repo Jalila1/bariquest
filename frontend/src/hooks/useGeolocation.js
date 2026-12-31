@@ -11,9 +11,12 @@ export function haversineMeters(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export function useGeolocation(pois, onEnterPoi) {
-  const [position, setPosition] = useState({ latitude: 41.1292, longitude: 16.8685 });
-  const [geoStatus, setGeoStatus] = useState('default'); // 'default' | 'watching' | 'denied' | 'unavailable'
+export function useGeolocation(pois, onEnterPoi, options = {}) {
+  const { strictGeofence = true } = options;
+
+  const [position, setPosition] = useState(null);
+  const [geoStatus, setGeoStatus] = useState('default'); // 'default' | 'watching' | 'denied' | 'unavailable' | 'simulated'
+  const [isSimulated, setIsSimulated] = useState(false);
   const [triggeredPoiIds, setTriggeredPoiIds] = useState([]);
 
   useEffect(() => {
@@ -24,6 +27,7 @@ export function useGeolocation(pois, onEnterPoi) {
 
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
+        if (isSimulated) return;
         setGeoStatus('watching');
         setPosition({
           latitude: pos.coords.latitude,
@@ -31,15 +35,18 @@ export function useGeolocation(pois, onEnterPoi) {
         });
       },
       (err) => {
+        if (isSimulated) return;
         if (err?.code === 1) {
           setGeoStatus('denied');
+        } else {
+          setGeoStatus('unavailable');
         }
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, []);
+  }, [isSimulated]);
 
   useEffect(() => {
     if (!position || !pois?.length) return;
@@ -59,14 +66,50 @@ export function useGeolocation(pois, onEnterPoi) {
     }
   }, [position, pois, triggeredPoiIds, onEnterPoi]);
 
+  const isPoiUnlocked = useCallback(
+    (poi) => {
+      if (!poi) return false;
+      if (!strictGeofence) return true;
+      if (geoStatus === 'denied' || geoStatus === 'unavailable') return true;
+      if (!position) return false;
+
+      const dist = haversineMeters(
+        position.latitude,
+        position.longitude,
+        poi.latitude,
+        poi.longitude
+      );
+      const radius = poi.unlock_radius_meters || 60;
+      return dist <= radius;
+    },
+    [strictGeofence, geoStatus, position]
+  );
+
   const simulateMoveTo = useCallback((poi) => {
+    setIsSimulated(true);
+    setGeoStatus('simulated');
     setTriggeredPoiIds((prev) => prev.filter((id) => id !== poi.id));
     setPosition({ latitude: poi.latitude, longitude: poi.longitude });
+  }, []);
+
+  const useRealGps = useCallback(() => {
+    setIsSimulated(false);
+    setGeoStatus('default');
+    setPosition(null);
+    setTriggeredPoiIds([]);
   }, []);
 
   const resetTriggeredPois = useCallback(() => {
     setTriggeredPoiIds([]);
   }, []);
 
-  return { position, geoStatus, simulateMoveTo, resetTriggeredPois };
+  return {
+    position,
+    geoStatus,
+    isSimulated,
+    isPoiUnlocked,
+    simulateMoveTo,
+    useRealGps,
+    resetTriggeredPois
+  };
 }

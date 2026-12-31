@@ -14,7 +14,7 @@ async function getDb() {
   });
 }
 
-export async function enqueueOfflineAction(action) {
+export async function enqueueOfflineAction(action){
   const db = await getDb();
   const item = {
     id: `offline-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -47,13 +47,19 @@ async function request(path, { method = 'GET', body, token } = {}) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.message || data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.code = data.error;
+    err.distanceMeters = data.distanceMeters;
+    err.unlockRadiusMeters = data.unlockRadiusMeters;
+    err.payload = data;
+    throw err;
   }
   return data;
 }
 
 export const api = {
-  register: (payload) => request('/auth/register', { method: 'POST', body: payload }),
+  register: (payload) => request('/auth/register',{ method: 'POST', body: payload }),
   login: (payload) => request('/auth/login', { method: 'POST', body: payload }),
   getProfile: (token) => request('/auth/me', { token }),
   getPois: (lang = 'en') => request(`/pois?lang=${encodeURIComponent(lang)}`),
@@ -67,12 +73,21 @@ export const api = {
     token,
     lang = 'en',
     questionIndex = 0,
-    earnedPointsOverride = null
+    earnedPointsOverride = null,
+    geofence = {}
   ) =>
     request(`/quests/${questId}/complete?lang=${encodeURIComponent(lang)}`, {
       method: 'POST',
       token,
-      body: { selectedOptionIndex, questionIndex, earnedPointsOverride, lang }
+      body: {
+        selectedOptionIndex,
+        questionIndex,
+        earnedPointsOverride,
+        lang,
+        coords: geofence.coords ?? null,
+        isSimulated: Boolean(geofence.isSimulated),
+        demoBypass: Boolean(geofence.demoBypass)
+      }
     }),
   syncActions: (actions, token, lang = 'en') =>
     request(`/sync?lang=${encodeURIComponent(lang)}`, {

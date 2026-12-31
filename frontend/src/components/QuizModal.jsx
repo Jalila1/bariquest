@@ -17,37 +17,86 @@ import { api } from '../services/api';
 
 const POINTS_PER_QUESTION = 5;
 
-function normalizeQuestions(quest) {
+function resolveLocalized(val, lang = 'en', fallback = '') {
+  if (!val) return fallback;
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object') {
+    return (
+      val[lang] ||
+      val.en ||
+      val.it ||
+      Object.values(val).find((v) => typeof v === 'string') ||
+      fallback
+    );
+  }
+  return String(val);
+}
+
+function resolveLocalizedOptions(options, lang = 'en') {
+  let parsed = options;
+  if (typeof parsed === 'string') {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.map((opt) => resolveLocalized(opt, lang, ''));
+}
+
+function normalizeQuestions(quest, lang = 'en') {
   if (!quest) return [];
 
+  const mapItem = (q) => {
+    const localizedQ = q?.translations?.[lang] || q?.i18n?.[lang] || q;
+    const questionText = resolveLocalized(
+      localizedQ?.question ?? localizedQ?.prompt ?? q?.question ?? q?.prompt,
+      lang,
+      ''
+    );
+    const rawOpts =
+      localizedQ?.options ??
+      localizedQ?.options_json ??
+      q?.options ??
+      q?.options_json ??
+      [];
+
+    return {
+      ...q,
+      question: questionText,
+      options: resolveLocalizedOptions(rawOpts, lang),
+      correct_option_index: Number(
+        localizedQ?.correct_option_index ?? q?.correct_option_index ?? 0
+      ),
+      points: POINTS_PER_QUESTION
+    };
+  };
+
   if (Array.isArray(quest.questions) && quest.questions.length > 0) {
-    return quest.questions.map((q) => ({ ...q, points: POINTS_PER_QUESTION }));
+    return quest.questions.map(mapItem);
   }
 
   if (typeof quest.questions_json === 'string' && quest.questions_json.trim()) {
     try {
       const parsed = JSON.parse(quest.questions_json);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((q) => ({ ...q, points: POINTS_PER_QUESTION }));
+        return parsed.map(mapItem);
       }
     } catch {
       // Fall back to single-question fields below
     }
   }
 
-  let fallbackOptions = quest.options;
-  if (typeof fallbackOptions === 'string') {
-    try {
-      fallbackOptions = JSON.parse(fallbackOptions);
-    } catch {
-      fallbackOptions = [];
-    }
-  }
+  const fallbackOptions = resolveLocalizedOptions(
+    quest.options ?? quest.options_json,
+    lang
+  );
 
   return [
     {
-      question: quest.question,
-      options: Array.isArray(fallbackOptions) ? fallbackOptions : [],
+      question: resolveLocalized(quest.question ?? quest.prompt, lang, ''),
+      options: fallbackOptions,
       correct_option_index: Number(quest.correct_option_index ?? 0),
       points: POINTS_PER_QUESTION
     }
@@ -57,16 +106,16 @@ function normalizeQuestions(quest) {
 function getOrecchietteHint(questionText, isPastaQuest) {
   if (!isPastaQuest) return null;
   const q = (questionText || '').toLowerCase();
-  if (q.includes('shape') || q.includes('mean')) {
+  if (q.includes('shape') || q.includes('mean') || q.includes('forma')) {
     return 'Hint: Think of the Italian word "orecchio" (ear) and the curved little dome in the center.';
   }
-  if (q.includes('nonnas') || q.includes('thumb') || q.includes('wooden')) {
+  if (q.includes('nonnas') || q.includes('thumb') || q.includes('wooden') || q.includes('nonne')) {
     return 'Hint: Watch how hands pull the dough toward you and flip the little cap inside out.';
   }
-  if (q.includes('ingredients') || q.includes('dough')) {
+  if (q.includes('ingredients') || q.includes('dough') || q.includes('impasto')) {
     return 'Hint: Pure Apulian pasta keeps it humble—no eggs or butter needed here.';
   }
-  if (q.includes('dish') || q.includes('iconic')) {
+  if (q.includes('dish') || q.includes('iconic') || q.includes('cime di rapa')) {
     return 'Hint: A classic Pugliese green vegetable ("cime di rapa") steals the spotlight.';
   }
   return 'Hint: Picture a sunny lane in Bari Vecchia with wooden pasta boards outside.';
@@ -75,16 +124,16 @@ function getOrecchietteHint(questionText, isPastaQuest) {
 function getOrecchietteNonnaNote(questionText, isPastaQuest) {
   if (!isPastaQuest) return null;
   const q = (questionText || '').toLowerCase();
-  if (q.includes('shape') || q.includes('mean')) {
+  if (q.includes('shape') || q.includes('mean') || q.includes('forma')) {
     return 'Nonna Note: Each little "ear" has a thin center that cooks tender and a thicker rim that stays pleasantly chewy.';
   }
-  if (q.includes('nonnas') || q.includes('thumb') || q.includes('wooden')) {
+  if (q.includes('nonnas') || q.includes('thumb') || q.includes('wooden') || q.includes('nonne')) {
     return 'Nonna Note: That gentle drag across the wooden board gives orecchiette its rough surface so sauce clings to every bite.';
   }
-  if (q.includes('ingredients') || q.includes('dough')) {
+  if (q.includes('ingredients') || q.includes('dough') || q.includes('impasto')) {
     return 'Nonna Note: Semola rimacinata and warm water are all it takes—resting the dough makes shaping much easier.';
   }
-  if (q.includes('dish') || q.includes('iconic')) {
+  if (q.includes('dish') || q.includes('iconic') || q.includes('cime di rapa')) {
     return 'Nonna Note: Many cooks blanch the cime di rapa and cook the orecchiette right in the same water!';
   }
   return null;
@@ -128,16 +177,52 @@ function getAuthToken() {
   );
 }
 
+function getGeofencePayload(poi) {
+  const demoBypass =
+    localStorage.getItem('bq_demo_bypass') === 'true' ||
+    import.meta.env?.VITE_DEMO_BYPASS === 'true';
+
+  let coords = null;
+  let isSimulated = false;
+
+  try {
+    const rawSim = localStorage.getItem('bq_sim_coords');
+    if (rawSim) {
+      const parsed = JSON.parse(rawSim);
+      const lat = Number(parsed?.latitude);
+      const lng = Number(parsed?.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        coords = { latitude: lat, longitude: lng };
+        isSimulated = true;
+      }
+    }
+  } catch {
+    // ignore malformed storage
+  }
+
+  if (!coords && poi && Number.isFinite(Number(poi.latitude)) && Number.isFinite(Number(poi.longitude))) {
+    coords = { latitude: Number(poi.latitude), longitude: Number(poi.longitude) };
+  }
+
+  return { coords, isSimulated, demoBypass };
+}
 export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync, voice }) {
   const { t, lang } = useLanguage();
+  const activeLang = lang || 'en';
+
   const [shuffleNonce, setShuffleNonce] = useState(0);
   const [questions, setQuestions] = useState(() =>
-    shuffleQuestionOptions(normalizeQuestions(quest))
+    shuffleQuestionOptions(normalizeQuestions(quest, activeLang))
   );
+
+  const poiName = resolveLocalized(poi?.name, activeLang, '');
+  const questTitle = resolveLocalized(quest?.title, activeLang, '');
+  const questDescription = resolveLocalized(quest?.description, activeLang, '');
+
   const isPastaQuest =
-    (poi?.name || '').toLowerCase().includes('orecchiette') ||
-    (quest?.title || '').toLowerCase().includes('orecchiette') ||
-    (quest?.title || '').toLowerCase().includes('pasta');
+    poiName.toLowerCase().includes('orecchiette') ||
+    questTitle.toLowerCase().includes('orecchiette') ||
+    questTitle.toLowerCase().includes('pasta');
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -161,9 +246,30 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
     }
   };
 
+  // Rebuild questions when quest or language changes (preserves progress on lang switch if already answered)
+  useEffect(() => {
+    const normalized = normalizeQuestions(quest, activeLang);
+    setQuestions((prev) => {
+      if (prev.length === normalized.length && prev.every((q, i) => Array.isArray(q.optionOrigIndices) && q.optionOrigIndices.length === normalized[i].options.length)) {
+        return prev.map((prevQ, i) => {
+          const nextQ = normalized[i];
+          const reorderedOptions = prevQ.optionOrigIndices.map((origIdx) => nextQ.options[origIdx] ?? '');
+          return {
+            ...nextQ,
+            id: prevQ.id,
+            options: reorderedOptions,
+            optionOrigIndices: prevQ.optionOrigIndices,
+            correct_option_index: prevQ.correct_option_index
+          };
+        });
+      }
+      return shuffleQuestionOptions(normalized);
+    });
+  }, [quest, activeLang]);
+
   useEffect(() => {
     clearPendingTimer();
-    setQuestions(shuffleQuestionOptions(normalizeQuestions(quest)));
+    setQuestions(shuffleQuestionOptions(normalizeQuestions(quest, activeLang)));
     setCurrentIndex(0);
     setAnswers({});
     setQuestionResults({});
@@ -212,6 +318,21 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
   const hintText = getOrecchietteHint(activeQuestion.question, isPastaQuest);
   const nonnaNote = getOrecchietteNonnaNote(activeQuestion.question, isPastaQuest);
 
+  const handleListenQuestion = () => {
+    const textToRead = [
+      activeQuestion.question,
+      ...(activeQuestion.options || []).map(
+        (opt, i) => `${t('optionWord') || 'Option'} ${i + 1}: ${opt}`
+      )
+    ]
+      .filter(Boolean)
+      .join('. ');
+
+    if (!textToRead || !voice?.speak) return;
+    voice.stopSpeaking?.();
+    voice.speak(textToRead);
+  };
+
   const submitQuestionToBackend = async (qIdx, shuffledOptionIdx, sourceQuestions) => {
     const q = sourceQuestions[qIdx];
     const origOptionIndex = Array.isArray(q?.optionOrigIndices)
@@ -226,7 +347,7 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
       Number(activeQuestId),
       Number(origOptionIndex),
       token,
-      lang || 'en',
+      activeLang,
       Number(qIdx),
       POINTS_PER_QUESTION
     );
@@ -412,7 +533,7 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
       style={styles.backdrop}
       role="dialog"
       aria-modal="true"
-      aria-label={quest.title}
+      aria-label={questTitle}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           clearPendingTimer();
@@ -441,16 +562,16 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
                 <bdi>
                   {isPastaQuest
                     ? 'Nonna’s Pasta Kitchen • Bari Vecchia'
-                    : poi?.name || t('questPlaceTag')}
+                    : poiName || t('questPlaceTag')}
                 </bdi>
               </span>
               <span style={styles.pointsPill}>
                 +{totalQuestPoints} pts ({POINTS_PER_QUESTION} / Q)
               </span>
             </div>
-            <h2 style={styles.title}><bdi>{quest.title}</bdi></h2>
-            {quest.description && (
-              <p style={styles.subtitle}><bdi>{quest.description}</bdi></p>
+            <h2 style={styles.title}><bdi>{questTitle}</bdi></h2>
+            {questDescription && (
+              <p style={styles.subtitle}><bdi>{questDescription}</bdi></p>
             )}
           </div>
 
@@ -531,11 +652,11 @@ export default function QuizModal({ quest, poi, onClose, onComplete, onUserSync,
               {voice?.speak && (
                 <button
                   type="button"
-                  onClick={() => voice.speak(activeQuestion.question)}
+                  onClick={handleListenQuestion}
                   style={styles.listenBtn}
                 >
                   <Volume2 size={14} />
-                  {t('listenStory') || 'Listen'}
+                  {voice?.isSpeaking ? t('stopListening') || 'Stop' : t('listenQuiz') || t('listenStory') || 'Listen'}
                 </button>
               )}
             </div>
